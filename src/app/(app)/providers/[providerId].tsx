@@ -1,13 +1,18 @@
 import { AppointmentCard } from "@/components/appointments/appointment-card";
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
+import { DeleteProviderModal } from "@/components/providers/delete-provider-modal";
 import { useAppointments } from "@/hooks/useAppointments";
+import { useDeleteProvider } from "@/hooks/useDeleteProvider";
 import { useProviders } from "@/hooks/useProviders";
+import { useToast } from "@/store/ToastContext";
+import { useAuth } from "@/store/auth/AuthContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { Appointment } from "@/types/appointment";
 import type { ProviderVisitSchedule } from "@/types/provider";
 import { Image } from "expo-image";
+import * as Haptics from "expo-haptics";
 import { router, type Href, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -47,6 +52,9 @@ export default function ProviderDetailsScreen() {
     returnTo?: string;
   }>();
   const numericProviderId = Number(providerId);
+  const { token } = useAuth();
+  const { showToast } = useToast();
+  const deleteProviderMutation = useDeleteProvider();
   const { error, isLoading, providers } = useProviders();
   const {
     appointments,
@@ -60,6 +68,7 @@ export default function ProviderDetailsScreen() {
     useState<AppointmentFilter>("upcoming");
   const [selectedPastYear, setSelectedPastYear] = useState<number | null>(null);
   const [currentTime, setCurrentTime] = useState(() => new Date());
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(new Date()), 60000);
@@ -186,6 +195,33 @@ export default function ProviderDetailsScreen() {
     .join(" ");
   const upcomingCount = upcomingAppointments.length;
   const pastCount = pastAppointments.length;
+  const appointmentCount = upcomingCount + pastCount;
+
+  async function handleDeleteProvider() {
+    if (!token) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast("Your session has expired. Please sign in again.", "error");
+      return;
+    }
+
+    try {
+      await deleteProviderMutation.mutateAsync([numericProviderId, token]);
+      setDeleteModalVisible(false);
+      await Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Success,
+      );
+      showToast(`${displayName} deleted successfully`, "success");
+      router.replace("/providers" as Href);
+    } catch (deleteError) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Unable to delete provider",
+        "error",
+      );
+    }
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -373,7 +409,32 @@ export default function ProviderDetailsScreen() {
             </HapticButton>
           ) : null}
         </View>
+
+        <View style={styles.dangerSection}>
+          <Text style={styles.dangerTitle}>Delete {providerTypeLabel}</Text>
+          <Text style={styles.dangerText}>
+            Permanently remove {displayName} and any linked appointments from
+            your care team.
+          </Text>
+          <HapticButton
+            onPress={() => setDeleteModalVisible(true)}
+            style={styles.deleteButton}
+          >
+            <Text style={styles.deleteButtonText}>
+              Delete {providerTypeLabel}
+            </Text>
+          </HapticButton>
+        </View>
       </ScrollView>
+
+      <DeleteProviderModal
+        appointmentCount={appointmentCount}
+        displayName={displayName}
+        isDeleting={deleteProviderMutation.isPending}
+        onClose={() => setDeleteModalVisible(false)}
+        onConfirm={handleDeleteProvider}
+        visible={deleteModalVisible}
+      />
     </SafeAreaView>
   );
 }
@@ -947,6 +1008,42 @@ const styles = StyleSheet.create({
   },
   returnButtonText: {
     color: "#ffffff",
+    fontFamily: fonts.body,
+    fontSize: 14,
+    fontWeight: fontWeights.semibold,
+  },
+  dangerSection: {
+    borderTopColor: "rgba(210, 71, 71, 0.22)",
+    borderTopWidth: 1,
+    gap: 8,
+    marginHorizontal: 24,
+    marginTop: 28,
+    paddingTop: 22,
+  },
+  dangerTitle: {
+    color: "#d24747",
+    fontFamily: fonts.heading,
+    fontSize: 17,
+    fontWeight: fontWeights.semibold,
+  },
+  dangerText: {
+    color: "#536173",
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  deleteButton: {
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    borderColor: "#d24747",
+    borderRadius: 8,
+    borderWidth: 1,
+    justifyContent: "center",
+    marginTop: 6,
+    minHeight: 48,
+  },
+  deleteButtonText: {
+    color: "#d24747",
     fontFamily: fonts.body,
     fontSize: 14,
     fontWeight: fontWeights.semibold,

@@ -2,6 +2,7 @@ import { AppointmentCard } from "@/components/appointments/appointment-card";
 import { HapticButton } from "@/components/common/HapticButton";
 import { PickerModal } from "@/components/common/PickerModal";
 import { useAppointments } from "@/hooks/useAppointments";
+import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { Appointment } from "@/types/appointment";
@@ -129,6 +130,7 @@ function getDayLabel(date: Date) {
 
 export default function AppointmentsScreen() {
   const { appointments, aptError, isLoadingApt } = useAppointments();
+  const { reviews: appointmentReviews } = useAppointmentReviews();
   const [activeFilter, setActiveFilter] =
     useState<AppointmentFilter>("upcoming");
   const [currentTime, setCurrentTime] = useState(() => new Date());
@@ -266,6 +268,10 @@ export default function AppointmentsScreen() {
     activeFilter === "upcoming"
       ? upcomingAppointments.length
       : filteredPastAppointments.length;
+  const appointmentsNeedingFollowUp = useMemo(
+    () => new Set(appointmentReviews.map((review) => review.appointmentId)),
+    [appointmentReviews],
+  );
   const selectedProviderLabel = selectedPastProvider
     ? pastProviderOptions.find(
         (providerOption) => providerOption.value === selectedPastProvider,
@@ -631,7 +637,11 @@ export default function AppointmentsScreen() {
                       year: "numeric",
                     })}
                   </Text>
-                  <AppointmentCard appointment={appointment} variant="full" />
+                  <AppointmentCard
+                    appointment={appointment}
+                    needsFollowUp={appointmentsNeedingFollowUp.has(appointment.id)}
+                    variant="full"
+                  />
                 </View>
               );
             })}

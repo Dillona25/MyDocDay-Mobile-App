@@ -10,6 +10,7 @@ import { HapticButton } from "../common/HapticButton";
 
 type AppointmentCardProps = {
   appointment: Appointment;
+  needsFollowUp?: boolean;
   onDelete?: () => void;
   returnTo?: string;
   variant?: "compact" | "full";
@@ -44,6 +45,7 @@ function formatAppointmentTime(startTime: string): string {
 
 export function AppointmentCard({
   appointment,
+  needsFollowUp = false,
   onDelete,
   returnTo,
   variant = "full",
@@ -189,6 +191,29 @@ export function AppointmentCard({
             {location}
           </Text>
         </View>
+      ) : null}
+
+      {needsFollowUp ? (
+        <Pressable
+          accessibilityLabel={`Follow up on ${appointment.title}`}
+          accessibilityRole="button"
+          onPress={(event) => {
+            event.stopPropagation();
+            router.push(`/appointments/reviews/${appointment.id}` as Href);
+          }}
+          style={({ pressed }) => [
+            styles.followUpCallout,
+            pressed ? styles.followUpCalloutPressed : null,
+          ]}
+        >
+          <Text style={styles.followUpEyebrow}>Follow-up needed</Text>
+          <View style={styles.followUpActionRow}>
+            <Text style={styles.followUpText}>
+              Add any action items from this recent visit.
+            </Text>
+            <Text aria-hidden style={styles.followUpArrow}>→</Text>
+          </View>
+        </Pressable>
       ) : null}
     </HapticButton>
   );
@@ -357,5 +382,43 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: 4,
+  },
+  followUpCallout: {
+    backgroundColor: "#fff8e7",
+    borderColor: "#e2b84b",
+    borderRadius: 7,
+    borderWidth: 1,
+    marginTop: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  followUpEyebrow: {
+    color: "#94620b",
+    fontFamily: fonts.body,
+    fontSize: 11,
+    fontWeight: fontWeights.bold,
+    textTransform: "uppercase",
+  },
+  followUpActionRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  followUpText: {
+    color: "#67511f",
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  followUpArrow: {
+    color: "#94620b",
+    fontFamily: fonts.body,
+    fontSize: 18,
+    fontWeight: fontWeights.semibold,
+  },
+  followUpCalloutPressed: {
+    opacity: 0.78,
   },
 });

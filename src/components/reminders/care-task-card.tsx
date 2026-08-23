@@ -34,7 +34,7 @@ export function CareTaskCard({
 
   return (
     <HapticButton
-      accessibilityLabel={`Edit ${title} reminder`}
+      accessibilityLabel={`View ${title} reminder`}
       accessibilityRole="button"
       disabled={!onPress}
       onPress={onPress}

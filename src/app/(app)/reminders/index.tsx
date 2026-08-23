@@ -149,7 +149,7 @@ export default function RemindersScreen() {
                               onComplete={() => completeReminder(task)}
                               onPress={() =>
                                 router.push({
-                                  pathname: "/reminders/[taskId]/edit",
+                                  pathname: "/reminders/[taskId]",
                                   params: { taskId: task.id },
                                 })
                               }

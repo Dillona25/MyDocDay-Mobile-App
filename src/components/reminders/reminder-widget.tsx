@@ -110,12 +110,12 @@ export function ReminderWidget() {
 
             return (
               <HapticButton
-                accessibilityLabel={`Edit ${task.title} reminder`}
+                accessibilityLabel={`View ${task.title} reminder`}
                 accessibilityRole="button"
                 key={task.id}
                 onPress={() =>
                   router.push({
-                    pathname: "/reminders/[taskId]/edit",
+                    pathname: "/reminders/[taskId]",
                     params: { taskId: task.id },
                   })
                 }

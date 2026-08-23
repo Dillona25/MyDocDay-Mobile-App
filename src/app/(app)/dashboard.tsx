@@ -1,4 +1,5 @@
 import { AppointmentWidget } from "@/components/appointments/appointment-widget";
+import { AppointmentReviewBanner } from "@/components/appointments/appointment-review-banner";
 import { HapticButton } from "@/components/common/HapticButton";
 import { UserBar } from "@/components/dashboard/user-bar";
 import { ProviderWidget } from "@/components/providers/provider-widget";
@@ -32,6 +33,8 @@ export default function DashboardScreen() {
         <UserBar user={user} />
 
         <View style={styles.widgetContent}>
+          <AppointmentReviewBanner />
+
           <ReminderWidget />
 
           <AppointmentWidget />
