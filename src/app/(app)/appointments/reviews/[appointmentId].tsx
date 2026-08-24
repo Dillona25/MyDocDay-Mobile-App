@@ -32,12 +32,13 @@ import {
 
 type ActionDraft = AppointmentReviewActionInput & { id: string };
 type FollowUpChoice = "none" | "actions" | null;
+type ReplacementPicker = "date" | "time" | null;
 
 const outcomeOptions: {
   label: string;
   value: AppointmentReviewOutcome;
 }[] = [
-  { label: "Yes", value: "held" },
+  { label: "It happened", value: "held" },
   { label: "Cancelled", value: "cancelled" },
   { label: "Rescheduled", value: "rescheduled" },
 ];
@@ -63,6 +64,33 @@ function formatDisplayDate(value: string) {
   });
 }
 
+function formatTimeForApi(date: Date) {
+  return [
+    String(date.getHours()).padStart(2, "0"),
+    String(date.getMinutes()).padStart(2, "0"),
+  ].join(":");
+}
+
+function parseApiTime(value: string) {
+  const [hours, minutes] = value.split(":").map(Number);
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  return date;
+}
+
+function formatDisplayTime(value: Date) {
+  return value.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function createInitialReplacementDate() {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  return date;
+}
+
 function createActionDraft(): ActionDraft {
   const dueDate = new Date();
   dueDate.setDate(dueDate.getDate() + 7);
@@ -73,6 +101,18 @@ function createActionDraft(): ActionDraft {
     notes: "",
     dueDate: formatDateForApi(dueDate),
   };
+}
+
+function isFutureDateTime(date: Date, time: Date) {
+  const value = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    time.getHours(),
+    time.getMinutes(),
+  );
+
+  return value.getTime() > Date.now();
 }
 
 export default function AppointmentReviewScreen() {
@@ -89,6 +129,12 @@ export default function AppointmentReviewScreen() {
   const [activeDateActionId, setActiveDateActionId] = useState<string | null>(
     null,
   );
+  const [replacementDate, setReplacementDate] = useState(
+    createInitialReplacementDate,
+  );
+  const [replacementTime, setReplacementTime] = useState(() => new Date());
+  const [replacementPicker, setReplacementPicker] =
+    useState<ReplacementPicker>(null);
   const review = reviews.find(
     (reviewItem) => reviewItem.appointmentId === numericAppointmentId,
   );
@@ -97,7 +143,12 @@ export default function AppointmentReviewScreen() {
   );
   const canSubmit = useMemo(() => {
     if (!outcome) return false;
-    if (outcome !== "held") return true;
+    if (
+      outcome === "rescheduled" &&
+      !isFutureDateTime(replacementDate, replacementTime)
+    ) {
+      return false;
+    }
     if (!followUpChoice) return false;
     if (followUpChoice === "none") return true;
     return (
@@ -106,13 +157,13 @@ export default function AppointmentReviewScreen() {
         (action) => action.title.trim().length >= 2 && action.dueDate,
       )
     );
-  }, [actions, followUpChoice, outcome]);
+  }, [actions, followUpChoice, outcome, replacementDate, replacementTime]);
 
   function chooseOutcome(nextOutcome: AppointmentReviewOutcome) {
     setOutcome(nextOutcome);
-    if (nextOutcome !== "held") {
-      setFollowUpChoice(null);
-      setActions([]);
+
+    if (nextOutcome === "rescheduled" && review?.startTime) {
+      setReplacementTime(parseApiTime(review.startTime));
     }
   }
 
@@ -155,6 +206,30 @@ export default function AppointmentReviewScreen() {
     setActiveDateActionId(action.id);
   }
 
+  function openReplacementPicker(mode: Exclude<ReplacementPicker, null>) {
+    const value = mode === "date" ? replacementDate : replacementTime;
+
+    if (Platform.OS === "android") {
+      DateTimePickerAndroid.open({
+        value,
+        mode,
+        ...(mode === "date" ? { minimumDate: new Date() } : {}),
+        onChange: (event, date) => {
+          if (event.type !== "set" || !date) return;
+
+          if (mode === "date") {
+            setReplacementDate(date);
+          } else {
+            setReplacementTime(date);
+          }
+        },
+      });
+      return;
+    }
+
+    setReplacementPicker(mode);
+  }
+
   async function submitReview() {
     if (!token || !outcome || !canSubmit) return;
 
@@ -164,13 +239,22 @@ export default function AppointmentReviewScreen() {
           appointmentId: numericAppointmentId,
           outcome,
           actions:
-            outcome === "held" && followUpChoice === "actions"
+            followUpChoice === "actions"
               ? actions.map(({ title, notes, dueDate }) => ({
                   title: title.trim(),
                   notes: notes?.trim() || undefined,
                   dueDate,
                 }))
               : [],
+          replacementAppointment:
+            outcome === "rescheduled"
+              ? {
+                  date: formatDateForApi(replacementDate),
+                  startTime: formatTimeForApi(replacementTime),
+                  timezone:
+                    Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+                }
+              : undefined,
         },
         token,
       ]);
@@ -178,12 +262,22 @@ export default function AppointmentReviewScreen() {
 
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(
-        createdCount > 0
+        result.review.replacementAppointmentId && createdCount > 0
+          ? `New appointment and ${createdCount} ${
+              createdCount === 1 ? "action" : "actions"
+            } created`
+          : result.review.replacementAppointmentId
+            ? "New appointment created"
+            : createdCount > 0
           ? `${createdCount} Health ${createdCount === 1 ? "Action" : "Actions"} added`
           : "Visit follow-up completed",
         "success",
       );
-      router.replace("/appointments/reviews" as Href);
+      router.replace(
+        result.review.replacementAppointmentId
+          ? (`/appointments/${result.review.replacementAppointmentId}` as Href)
+          : ("/appointments/reviews" as Href),
+      );
     } catch (submitError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(
@@ -272,10 +366,57 @@ export default function AppointmentReviewScreen() {
           </View>
         </View>
 
-        {outcome === "held" ? (
+        {outcome === "rescheduled" ? (
+          <View style={styles.questionSection}>
+            <Text style={styles.questionTitle}>When is the new appointment?</Text>
+            <Text style={styles.questionCopy}>
+              We will keep this visit in your history and create a new upcoming
+              appointment with the same provider and visit details.
+            </Text>
+            <View style={styles.replacementFields}>
+              <View style={styles.replacementField}>
+                <Text style={styles.label}>New date *</Text>
+                <HapticButton
+                  onPress={() => openReplacementPicker("date")}
+                  style={styles.dateButton}
+                >
+                  <Text style={styles.dateButtonText}>
+                    {formatDisplayDate(formatDateForApi(replacementDate))}
+                  </Text>
+                </HapticButton>
+              </View>
+              <View style={styles.replacementField}>
+                <Text style={styles.label}>New time *</Text>
+                <HapticButton
+                  onPress={() => openReplacementPicker("time")}
+                  style={styles.dateButton}
+                >
+                  <Text style={styles.dateButtonText}>
+                    {formatDisplayTime(replacementTime)}
+                  </Text>
+                </HapticButton>
+              </View>
+            </View>
+            {!isFutureDateTime(replacementDate, replacementTime) ? (
+              <Text style={styles.validationText}>
+                Choose a date and time in the future.
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        {outcome ? (
           <View style={styles.questionSection}>
             <Text style={styles.questionTitle}>
-              Did you leave with anything to follow up on?
+              {outcome === "held"
+                ? "Did you leave with any next steps?"
+                : outcome === "rescheduled"
+                  ? "Anything to do before the new appointment?"
+                  : "Do you need to take any next steps?"}
+            </Text>
+            <Text style={styles.questionCopy}>
+              Turn calls, tests, referrals, records, or preparation into Health
+              Actions so they do not get missed.
             </Text>
             <View style={styles.followUpOptions}>
               <HapticButton
@@ -291,7 +432,7 @@ export default function AppointmentReviewScreen() {
                     followUpChoice === "none" ? styles.followUpTextActive : null,
                   ]}
                 >
-                  Nothing to add
+                  No action items
                 </Text>
               </HapticButton>
               <HapticButton
@@ -311,14 +452,14 @@ export default function AppointmentReviewScreen() {
                       : null,
                   ]}
                 >
-                  Add Health Actions
+                  Add action items
                 </Text>
               </HapticButton>
             </View>
           </View>
         ) : null}
 
-        {outcome === "held" && followUpChoice === "actions" ? (
+        {outcome && followUpChoice === "actions" ? (
           <View style={styles.actionsSection}>
             {actions.map((action, index) => (
               <View key={action.id} style={styles.actionCard}>
@@ -406,7 +547,9 @@ export default function AppointmentReviewScreen() {
           <Text style={styles.submitButtonText}>
             {completeReviewMutation.isPending
               ? "Saving Follow-Up..."
-              : "Complete Follow-Up"}
+              : outcome === "rescheduled"
+                ? "Create Appointment & Finish"
+                : "Complete Follow-Up"}
           </Text>
         </HapticButton>
       </ScrollView>
@@ -432,6 +575,37 @@ export default function AppointmentReviewScreen() {
               }
             }}
             value={parseApiDate(activeDateAction.dueDate)}
+          />
+        ) : null}
+      </PickerModal>
+
+      <PickerModal
+        onClose={() => setReplacementPicker(null)}
+        onDone={() => setReplacementPicker(null)}
+        title={
+          replacementPicker === "time" ? "Choose new time" : "Choose new date"
+        }
+        visible={Boolean(replacementPicker)}
+      >
+        {replacementPicker ? (
+          <DateTimePicker
+            display="spinner"
+            {...(replacementPicker === "date"
+              ? { minimumDate: new Date() }
+              : {})}
+            mode={replacementPicker}
+            onChange={(_event: DateTimePickerEvent, date?: Date) => {
+              if (!date) return;
+
+              if (replacementPicker === "date") {
+                setReplacementDate(date);
+              } else {
+                setReplacementTime(date);
+              }
+            }}
+            value={
+              replacementPicker === "date" ? replacementDate : replacementTime
+            }
           />
         ) : null}
       </PickerModal>
@@ -523,6 +697,14 @@ const styles = StyleSheet.create({
     fontWeight: fontWeights.semibold,
   },
   followUpTextActive: { color: colors.secondary },
+  replacementFields: { flexDirection: "row", gap: 10 },
+  replacementField: { flex: 1, gap: 6, minWidth: 0 },
+  validationText: {
+    color: "#d24747",
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+  },
   actionsSection: { gap: 12 },
   actionCard: {
     backgroundColor: "#ffffff",

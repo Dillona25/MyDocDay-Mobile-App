@@ -9,6 +9,25 @@ type GetAppointmentReviewsResponse = {
   reviews: AppointmentReview[];
 };
 
+type ApiErrorResponse = {
+  message?: string;
+  errors?: Record<string, string[]>;
+};
+
+async function readJsonResponse<T>(response: Response): Promise<T> {
+  const responseText = await response.text();
+
+  try {
+    return JSON.parse(responseText) as T;
+  } catch {
+    throw new Error(
+      response.ok
+        ? "The server returned an invalid response."
+        : "Unable to reach the appointment service. Please try again.",
+    );
+  }
+}
+
 export async function getAppointmentReviews(
   token: string,
 ): Promise<GetAppointmentReviewsResponse> {
@@ -18,7 +37,9 @@ export async function getAppointmentReviews(
       headers: { Authorization: `Bearer ${token}` },
     },
   );
-  const data = await response.json();
+  const data = await readJsonResponse<GetAppointmentReviewsResponse & ApiErrorResponse>(
+    response,
+  );
 
   if (!response.ok) {
     throw new Error(data.message ?? "Unable to load appointment reviews");
@@ -42,7 +63,9 @@ export async function completeAppointmentReview(
       body: JSON.stringify(reviewData),
     },
   );
-  const data = await response.json();
+  const data = await readJsonResponse<
+    CompleteAppointmentReviewResponse & ApiErrorResponse
+  >(response);
 
   if (!response.ok) {
     const validationMessage = Object.values(

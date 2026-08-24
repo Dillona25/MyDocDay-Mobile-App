@@ -25,10 +25,17 @@ export type AppointmentReviewActionInput = {
   dueDate: string;
 };
 
+export type ReplacementAppointmentInput = {
+  date: string;
+  startTime: string;
+  timezone: string;
+};
+
 export type CompleteAppointmentReviewInput = {
   appointmentId: number;
   outcome: AppointmentReviewOutcome;
   actions: AppointmentReviewActionInput[];
+  replacementAppointment?: ReplacementAppointmentInput;
 };
 
 export type CompleteAppointmentReviewResponse = {
@@ -39,5 +46,6 @@ export type CompleteAppointmentReviewResponse = {
     outcome: AppointmentReviewOutcome;
     reviewedAt: string;
     createdTaskIds: number[];
+    replacementAppointmentId: number | null;
   };
 };

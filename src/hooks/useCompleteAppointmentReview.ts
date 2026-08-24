@@ -1,6 +1,8 @@
 import { completeAppointmentReview } from "@/api/appointments/appointment-reviews";
 import { appointmentReviewsQueryKey } from "@/hooks/useAppointmentReviews";
+import { appointmentsQueryKey } from "@/hooks/useAppointments";
 import { careTasksQueryKey } from "@/hooks/useCareTasks";
+import { providersQueryKey } from "@/hooks/useProviders";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 type CompleteReviewVariables = Parameters<typeof completeAppointmentReview>;
@@ -25,7 +27,11 @@ export function useCompleteAppointmentReview() {
               )
             : current,
       );
-      await queryClient.invalidateQueries({ queryKey: careTasksQueryKey });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: appointmentsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: careTasksQueryKey }),
+        queryClient.invalidateQueries({ queryKey: providersQueryKey }),
+      ]);
     },
   });
 }
