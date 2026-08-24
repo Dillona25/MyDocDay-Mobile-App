@@ -115,30 +115,6 @@ export default function AppLayout() {
         }}
       />
       <Tabs.Screen
-        name="add-appointment"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="add-provider"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="add-medication"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="add-reminder"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
         name="account"
         options={{
           href: null,

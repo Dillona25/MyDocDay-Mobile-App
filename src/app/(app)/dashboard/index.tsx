@@ -4,6 +4,7 @@ import { HapticButton } from "@/components/common/HapticButton";
 import { UserBar } from "@/components/dashboard/user-bar";
 import { CareScopeSelector } from "@/components/family/care-scope-selector";
 import { FamilyWidget } from "@/components/family/family-widget";
+import { MedicationWidget } from "@/components/medications/medication-widget";
 import { ProviderWidget } from "@/components/providers/provider-widget";
 import { ReminderWidget } from "@/components/reminders/reminder-widget";
 import { useProviders } from "@/hooks/useProviders";
@@ -43,6 +44,8 @@ export default function DashboardScreen() {
           <CareScopeSelector />
 
           <ReminderWidget />
+
+          <MedicationWidget />
 
           <AppointmentWidget />
 
