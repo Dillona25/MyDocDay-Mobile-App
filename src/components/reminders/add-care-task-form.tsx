@@ -259,7 +259,10 @@ export default function AddCareTaskForm({
         "success",
       );
       if (task) {
-        router.dismissTo("/reminders");
+        router.replace({
+          pathname: "/reminders/[taskId]",
+          params: { taskId: task.id },
+        });
       } else if (onCreateSuccess) {
         onCreateSuccess();
       } else {
