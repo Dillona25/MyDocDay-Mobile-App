@@ -124,7 +124,7 @@ export default function AppointmentReviewScreen() {
   const numericAppointmentId = Number(appointmentId);
   const { reviews, isLoading, error } = useAppointmentReviews();
   const completeReviewMutation = useCompleteAppointmentReview();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { showToast } = useToast();
   const [outcome, setOutcome] = useState<AppointmentReviewOutcome | null>(null);
   const [followUpChoice, setFollowUpChoice] =
@@ -145,6 +145,7 @@ export default function AppointmentReviewScreen() {
   const assignee = getAppointmentReviewAssignee(
     review?.careMemberId ?? null,
     review?.careMemberName ?? null,
+    user?.firstName,
   );
   const activeDateAction = actions.find(
     (action) => action.id === activeDateActionId,
@@ -350,20 +351,18 @@ export default function AppointmentReviewScreen() {
           <AppointmentReviewAssignee
             careMemberId={review.careMemberId}
             careMemberName={review.careMemberName}
+            ownerName={user?.firstName}
           />
           <Text style={styles.assigneeContextText}>
-            This follow-up is for{" "}
-            {assignee.isFamilyReview ? assignee.name : "you"}. Any Health
-            Actions or replacement appointment created here will stay assigned
-            to {assignee.possessive} care.
+            This follow-up is for {assignee.name}. Any Health Actions or
+            replacement appointment created here will stay assigned to{" "}
+            {assignee.possessive} care.
           </Text>
         </View>
 
         <View style={styles.questionSection}>
           <Text style={styles.questionTitle}>
-            {assignee.isFamilyReview
-              ? `Did ${assignee.possessive} appointment happen?`
-              : "Did your appointment happen?"}
+            {`Did ${assignee.possessive} appointment happen?`}
           </Text>
           <Text style={styles.questionCopy}>
             This helps MyDocDay close the visit and organize any next steps.
@@ -396,8 +395,8 @@ export default function AppointmentReviewScreen() {
             <Text style={styles.questionTitle}>When is the new appointment?</Text>
             <Text style={styles.questionCopy}>
               We will keep this visit in history and create a new upcoming
-              appointment for {assignee.isFamilyReview ? assignee.name : "you"}
-              with the same provider and visit details.
+              appointment for {assignee.name} with the same provider and visit
+              details.
             </Text>
             <View style={styles.replacementFields}>
               <View style={styles.replacementField}>
@@ -507,6 +506,7 @@ export default function AppointmentReviewScreen() {
                 <AppointmentReviewAssignee
                   careMemberId={review.careMemberId}
                   careMemberName={review.careMemberName}
+                  ownerName={user?.firstName}
                 />
 
                 <View style={styles.fieldStack}>
@@ -579,9 +579,7 @@ export default function AppointmentReviewScreen() {
               ? "Saving Follow-Up..."
               : outcome === "rescheduled"
                 ? "Create Appointment & Finish"
-                : assignee.isFamilyReview
-                  ? `Complete ${assignee.possessive} Follow-Up`
-                : "Complete Follow-Up"}
+                : `Complete ${assignee.possessive} Follow-Up`}
           </Text>
         </HapticButton>
       </ScrollView>

@@ -3,6 +3,7 @@ import { HapticButton } from "@/components/common/HapticButton";
 import { AppointmentReviewAssignee } from "@/components/appointments/appointment-review-assignee";
 import { CareScopeSelector } from "@/components/family/care-scope-selector";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
+import { useAuth } from "@/store/auth/AuthContext";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
 import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
@@ -29,6 +30,7 @@ function formatReviewDate(date: string) {
 
 export default function AppointmentReviewQueueScreen() {
   const { reviews: allReviews, isLoading, error } = useAppointmentReviews();
+  const { user } = useAuth();
   const { matchesCareMember } = useCareScope();
   const reviews = allReviews.filter((review) =>
     matchesCareMember(review.careMemberId),
@@ -74,7 +76,11 @@ export default function AppointmentReviewQueueScreen() {
               {reviews.length} {reviews.length === 1 ? "visit" : "visits"} may need follow-up
             </Text>
             {reviews.map((review) => (
-              <ReviewCard key={review.id} review={review} />
+              <ReviewCard
+                key={review.id}
+                ownerName={user?.firstName}
+                review={review}
+              />
             ))}
           </View>
         )}
@@ -83,7 +89,13 @@ export default function AppointmentReviewQueueScreen() {
   );
 }
 
-function ReviewCard({ review }: { review: AppointmentReview }) {
+function ReviewCard({
+  ownerName,
+  review,
+}: {
+  ownerName: string | null | undefined;
+  review: AppointmentReview;
+}) {
   return (
     <HapticButton
       onPress={() =>
@@ -103,6 +115,7 @@ function ReviewCard({ review }: { review: AppointmentReview }) {
           <AppointmentReviewAssignee
             careMemberId={review.careMemberId}
             careMemberName={review.careMemberName}
+            ownerName={ownerName}
           />
         </View>
       </View>

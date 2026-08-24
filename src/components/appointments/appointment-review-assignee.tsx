@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 type AppointmentReviewAssigneeProps = {
   careMemberId: number | null;
   careMemberName: string | null;
+  ownerName: string | null | undefined;
 };
 
 export type AppointmentReviewAssigneeDetails = {
@@ -18,21 +19,20 @@ export type AppointmentReviewAssigneeDetails = {
 export function getAppointmentReviewAssignee(
   careMemberId: number | null,
   careMemberName: string | null,
+  ownerName: string | null | undefined,
 ): AppointmentReviewAssigneeDetails {
   const isFamilyReview = careMemberId !== null;
   const name = isFamilyReview
     ? careMemberName ?? "Family member"
-    : "You";
-  const possessive = isFamilyReview
-    ? `${name}${name.endsWith("s") ? "'" : "'s"}`
-    : "your";
+    : ownerName ?? "Account owner";
+  const possessive = `${name}${name.endsWith("s") ? "'" : "'s"}`;
 
   return {
     isFamilyReview,
-    label: isFamilyReview ? `For ${name}` : "For you",
+    label: `For ${name}`,
     name,
     possessive,
-    sentencePossessive: isFamilyReview ? possessive : "Your",
+    sentencePossessive: possessive,
   };
 }
 
@@ -41,10 +41,12 @@ export function getAppointmentReviewAssignee(
 export function AppointmentReviewAssignee({
   careMemberId,
   careMemberName,
+  ownerName,
 }: AppointmentReviewAssigneeProps) {
   const assignee = getAppointmentReviewAssignee(
     careMemberId,
     careMemberName,
+    ownerName,
   );
 
   return (

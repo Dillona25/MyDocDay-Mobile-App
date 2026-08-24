@@ -86,7 +86,7 @@ Eligible reviews appear in two frontend locations:
 - The review queue at `/appointments/reviews`.
 
 Every review surface identifies who the visit belongs to. The queue shows the
-active family filter and labels every card as **For you** or **For [family
+active family filter and labels every card as **For [owner]** or **For [family
 member]**. The completion screen repeats that identity in its header context,
 outcome wording, replacement copy, and each Health Action so assignment remains
 clear even when the active filter is **Everyone**.

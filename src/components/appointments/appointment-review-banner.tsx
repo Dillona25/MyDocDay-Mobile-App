@@ -1,6 +1,7 @@
 import { HapticButton } from "@/components/common/HapticButton";
 import { getAppointmentReviewAssignee } from "@/components/appointments/appointment-review-assignee";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
+import { useAuth } from "@/store/auth/AuthContext";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
 import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
@@ -11,6 +12,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 export function AppointmentReviewBanner() {
   const { reviews: allReviews, isLoading } = useAppointmentReviews();
+  const { user } = useAuth();
   const { matchesCareMember } = useCareScope();
   const reviews = allReviews.filter((review) =>
     matchesCareMember(review.careMemberId),
@@ -24,6 +26,7 @@ export function AppointmentReviewBanner() {
     ? getAppointmentReviewAssignee(
         singleReview.careMemberId,
         singleReview.careMemberName,
+        user?.firstName,
       ).sentencePossessive
     : null;
 
