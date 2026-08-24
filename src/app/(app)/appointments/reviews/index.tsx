@@ -1,6 +1,7 @@
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
+import { useCareScope } from "@/store/care-scope/CareScopeContext";
 import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
@@ -25,7 +26,11 @@ function formatReviewDate(date: string) {
 }
 
 export default function AppointmentReviewQueueScreen() {
-  const { reviews, isLoading, error } = useAppointmentReviews();
+  const { reviews: allReviews, isLoading, error } = useAppointmentReviews();
+  const { matchesCareMember } = useCareScope();
+  const reviews = allReviews.filter((review) =>
+    matchesCareMember(review.careMemberId),
+  );
 
   return (
     <SafeAreaView style={styles.screen}>

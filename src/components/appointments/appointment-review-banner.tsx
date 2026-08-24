@@ -1,5 +1,6 @@
 import { HapticButton } from "@/components/common/HapticButton";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
+import { useCareScope } from "@/store/care-scope/CareScopeContext";
 import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
@@ -8,7 +9,11 @@ import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
 export function AppointmentReviewBanner() {
-  const { reviews, isLoading } = useAppointmentReviews();
+  const { reviews: allReviews, isLoading } = useAppointmentReviews();
+  const { matchesCareMember } = useCareScope();
+  const reviews = allReviews.filter((review) =>
+    matchesCareMember(review.careMemberId),
+  );
 
   if (isLoading || reviews.length === 0) return null;
 
