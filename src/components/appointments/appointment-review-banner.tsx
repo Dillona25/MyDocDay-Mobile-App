@@ -1,4 +1,5 @@
 import { HapticButton } from "@/components/common/HapticButton";
+import { getAppointmentReviewAssignee } from "@/components/appointments/appointment-review-assignee";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
 import { borderPrimary } from "@/theme/borders";
@@ -18,6 +19,13 @@ export function AppointmentReviewBanner() {
   if (isLoading || reviews.length === 0) return null;
 
   const visitLabel = reviews.length === 1 ? "visit" : "visits";
+  const singleReview = reviews.length === 1 ? reviews[0] : null;
+  const reviewSubject = singleReview
+    ? getAppointmentReviewAssignee(
+        singleReview.careMemberId,
+        singleReview.careMemberName,
+      ).sentencePossessive
+    : null;
 
   return (
     <HapticButton
@@ -35,7 +43,9 @@ export function AppointmentReviewBanner() {
       <View style={styles.copy}>
         <Text style={styles.eyebrow}>Follow-up needed</Text>
         <Text style={styles.title}>
-          {reviews.length} recent {visitLabel} may need action
+          {singleReview
+            ? `${reviewSubject} recent visit may need action`
+            : `${reviews.length} recent ${visitLabel} may need action`}
         </Text>
         <Text style={styles.description}>
           Add action items or confirm there is nothing left to do.

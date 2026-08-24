@@ -70,18 +70,30 @@ from creating a backlog of irrelevant prompts.
 
 ### 4. Become eligible for review
 
-A tracked appointment becomes review eligible after its local calendar day has
-ended. Eligibility is intentionally day-based: an appointment from earlier
-today enters the queue tomorrow, not immediately after its start time.
+A tracked appointment becomes review eligible 60 minutes after its scheduled
+start time. The backend stores when review tracking began; it does not try to
+reconstruct that history from the appointment's current date. Therefore:
+
+- Creating an upcoming appointment and later moving it into the past preserves
+  review eligibility.
+- Moving an unresolved appointment into the future temporarily removes it from
+  the queue; it returns after the new scheduled time plus the one-hour delay.
+- Entering an appointment directly as history does not create a review backlog.
 
 Eligible reviews appear in two frontend locations:
 
 - The **Follow-up needed** dashboard banner.
 - The review queue at `/appointments/reviews`.
 
+Every review surface identifies who the visit belongs to. The queue shows the
+active family filter and labels every card as **For you** or **For [family
+member]**. The completion screen repeats that identity in its header context,
+outcome wording, replacement copy, and each Health Action so assignment remains
+clear even when the active filter is **Everyone**.
+
 When notifications are enabled, the backend schedules a one-time review prompt
-for 9:00 AM on the next local day. Opening that notification routes directly to
-the appointment review.
+for the same eligibility time. Opening that notification routes directly to the
+appointment review.
 
 ### 5. Record the outcome
 
@@ -247,6 +259,7 @@ The polished frontend assumes the backend includes:
 - Appointment reviews and task linkage from migrations `033` and `034`.
 - Historical schedule snapshots and replacement linkage from migration `035`.
 - Post-appointment notification support from migration `036`.
+- Durable review tracking from migration `037`.
 - Idempotent review completion and atomic replacement/action creation.
 - Notification reconciliation for upcoming appointments, post-visit reviews,
   and Health Action due dates.
@@ -279,11 +292,15 @@ depends on the matching API contract.
 
 ### Review eligibility
 
-- Confirm a tracked appointment does not enter review during its scheduled day.
-- Confirm it appears the next local day in the dashboard banner, history card,
-  and review queue.
+- Confirm a tracked appointment does not enter review before its scheduled time
+  plus 60 minutes.
+- Confirm it then appears in the dashboard banner, history card, and review
+  queue.
 - Confirm a historical appointment entered after it occurred does not enter the
   queue.
+- Create an appointment in the future, save it, then edit it to yesterday and
+  confirm it enters review. This specifically verifies the durable tracking
+  marker.
 - Move an unresolved appointment into the future and confirm its review is
   removed.
 
@@ -306,8 +323,33 @@ depends on the matching API contract.
 
 ### Notifications and failures
 
-- Confirm the next-morning review notification opens the correct review.
+- Confirm the post-visit review notification opens the correct review.
 - Confirm review completion removes the outstanding review prompt.
 - Confirm a created Health Action receives its normal due reminder.
 - Test offline, expired-session, validation, and unexpected-server-response
   states.
+
+## Testing the combined family and appointment branch
+
+The family/appointment integration should be tested with backend fixtures rather
+than by weakening production eligibility rules. From the backend repository,
+after migration `037` is applied, run:
+
+```bash
+npm run test-data:appointment-reviews -- --user <test-user-id>
+```
+
+Use `--allow-remote` only for a dedicated remote development/test account. The
+seed recreates an owner action-item visit, an owner recurring reschedule visit,
+and a family action-item visit when an active care member exists. Then verify:
+
+1. **All** shows all fixtures; **Me** shows only owner fixtures; the family-member
+   filter shows only that member's fixture.
+2. Complete the owner action fixture with zero, one, and multiple Health Actions
+   across seed resets.
+3. Complete the recurring reschedule fixture and verify the original remains in
+   history, the replacement is upcoming, and recurrence follows the replacement.
+4. Complete the family fixture with an action and verify its reminder retains the
+   family-member scope.
+5. Rerun the seed between passes to reset only its tagged fixtures and linked
+   Health Actions.

@@ -1,5 +1,7 @@
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
+import { AppointmentReviewAssignee } from "@/components/appointments/appointment-review-assignee";
+import { CareScopeSelector } from "@/components/family/care-scope-selector";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
 import { borderPrimary } from "@/theme/borders";
@@ -43,6 +45,10 @@ export default function AppointmentReviewQueueScreen() {
             Capture next steps from your appointments, or confirm there is
             nothing left to do.
           </Text>
+        </View>
+
+        <View style={styles.scopeSelector}>
+          <CareScopeSelector />
         </View>
 
         {isLoading ? (
@@ -93,9 +99,12 @@ function ReviewCard({ review }: { review: AppointmentReview }) {
         {review.doctorName ? (
           <Text style={styles.cardMeta}>{review.doctorName}</Text>
         ) : null}
-        {review.careMemberName ? (
-          <Text style={styles.cardPerson}>For {review.careMemberName}</Text>
-        ) : null}
+        <View style={styles.cardPerson}>
+          <AppointmentReviewAssignee
+            careMemberId={review.careMemberId}
+            careMemberName={review.careMemberName}
+          />
+        </View>
       </View>
       <View style={styles.reviewAction}>
         <Text style={styles.reviewActionText}>Follow up</Text>
@@ -129,6 +138,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
   },
+  scopeSelector: { paddingTop: 18 },
   list: { gap: 11, paddingTop: 24 },
   queueCount: {
     color: "#6b7788",
@@ -169,10 +179,6 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   cardPerson: {
-    color: "#39716f",
-    fontFamily: fonts.body,
-    fontSize: 11,
-    fontWeight: fontWeights.semibold,
     marginTop: 7,
   },
   reviewAction: { alignItems: "center", flexDirection: "row", gap: 5 },
