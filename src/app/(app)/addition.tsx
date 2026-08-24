@@ -1,120 +1,124 @@
-import AddAppointmentForm from "@/components/appointments/add-appointment-form";
 import { HapticButton } from "@/components/common/HapticButton";
-import AddCareTaskForm from "@/components/reminders/add-care-task-form";
+import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { SafeAreaView, StyleSheet, Text, View } from "react-native";
-import AddProviderForm from "../../components/providers/add-provider-form";
+import { Image, type ImageSource } from "expo-image";
+import { router, type Href } from "expo-router";
+import {
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-type AdditionType = "provider" | "appointment" | "reminder";
-
-const additionOptions: {
+type AdditionOption = {
+  description: string;
   eyebrow: string;
-  label: string;
+  href: Href;
+  icon: ImageSource;
   title: string;
-  value: AdditionType;
-}[] = [
+};
+
+const additionOptions: AdditionOption[] = [
   {
-    eyebrow: "Care Team",
-    label: "Provider",
-    title: "Add a New Provider",
-    value: "provider",
+    description: "Save a doctor or clinic and keep their care details together.",
+    eyebrow: "Care team",
+    href: "/add-provider",
+    icon: require("../../assets/user-doctor-solid-full.svg"),
+    title: "Add Provider",
   },
   {
+    description: "Schedule an upcoming visit for you or a family member.",
     eyebrow: "Appointments",
-    label: "Appointment",
-    title: "Add a New Appointment",
-    value: "appointment",
+    href: "/add-appointment",
+    icon: require("../../assets/calendar-solid-full.svg"),
+    title: "Add Appointment",
   },
   {
-    eyebrow: "Health Reminders",
-    label: "Reminder",
-    title: "Add a Health Reminder",
-    value: "reminder",
+    description: "Record a medication and the reminder cadence you choose.",
+    eyebrow: "Medications",
+    href: "/add-medication",
+    icon: require("../../assets/pills-solid-full.svg"),
+    title: "Add Medication",
+  },
+  {
+    description: "Create an action item that helps keep care on track.",
+    eyebrow: "Health reminders",
+    href: "/add-reminder",
+    icon: require("../../assets/bell-solid-full.svg"),
+    title: "Add Health Reminder",
   },
 ];
 
 export default function AddScreen() {
-  const [activeFilter, setActiveFilter] =
-    useState<AdditionType>("provider");
-  const activeOption = additionOptions.find(
-    (option) => option.value === activeFilter,
-  )!;
-
-  useFocusEffect(
-    useCallback(() => {
-      return () => {
-        setActiveFilter("provider");
-      };
-    }, []),
-  );
-
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>{activeOption.eyebrow}</Text>
-          <Text style={styles.title}>{activeOption.title}</Text>
+          <Text style={styles.eyebrow}>Add to MyDocDay</Text>
+          <Text style={styles.title}>What would you like to add?</Text>
+          <Text style={styles.description}>
+            Choose an item to keep your care organized.
+          </Text>
         </View>
 
-        <View style={styles.filterRow}>
-          {additionOptions.map((filter) => {
-            const isActive = filter.value === activeFilter;
-
-            return (
-              <HapticButton
-                key={filter.value}
-                onPress={() => setActiveFilter(filter.value)}
-                style={[
-                  styles.filterButton,
-                  isActive && styles.filterButtonActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.filterButtonText,
-                    isActive && styles.filterButtonTextActive,
-                  ]}
-                >
-                  {filter.label}
-                </Text>
-              </HapticButton>
-            );
-          })}
+        <View style={styles.cardList}>
+          {additionOptions.map((option) => (
+            <AdditionCard key={option.title} option={option} />
+          ))}
         </View>
-
-        <View style={styles.formContainer}>
-          {activeFilter === "provider" ? (
-            <AddProviderForm
-              onCreateSuccess={() => router.navigate("/providers")}
-            />
-          ) : activeFilter === "appointment" ? (
-            <AddAppointmentForm
-              onCreateSuccess={() => router.navigate("/appointments")}
-            />
-          ) : (
-            <AddCareTaskForm
-              onCreateSuccess={() => router.navigate("/reminders")}
-            />
-          )}
-        </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function AdditionCard({ option }: { option: AdditionOption }) {
+  return (
+    <HapticButton
+      accessibilityHint={`Opens the ${option.title.toLowerCase()} form`}
+      accessibilityLabel={option.title}
+      accessibilityRole="button"
+      onPress={() => router.push(option.href)}
+      style={({ pressed }) => [
+        styles.card,
+        pressed ? styles.cardPressed : null,
+      ]}
+    >
+      <View style={styles.iconFrame}>
+        <Image
+          accessibilityIgnoresInvertColors
+          contentFit="contain"
+          source={option.icon}
+          style={styles.icon}
+        />
+      </View>
+
+      <View style={styles.cardCopy}>
+        <Text style={styles.cardEyebrow}>{option.eyebrow}</Text>
+        <Text style={styles.cardTitle}>{option.title}</Text>
+        <Text style={styles.cardDescription}>{option.description}</Text>
+      </View>
+
+      <Text aria-hidden style={styles.arrow}>
+        ›
+      </Text>
+    </HapticButton>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
-    flex: 1,
     backgroundColor: "#f4f7fa",
-  },
-
-  content: {
     flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 24,
+  },
+  content: {
+    gap: 24,
+    padding: 24,
+    paddingBottom: 120,
   },
   header: {
     gap: 8,
@@ -139,43 +143,71 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
   },
-  filterRow: {
-    backgroundColor: "#ffffff",
-    borderColor: "rgba(31, 53, 87, 0.08)",
-    borderRadius: 8,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 8,
-    padding: 6,
-    marginTop: 20,
+  cardList: {
+    gap: 14,
   },
-
-  filterButton: {
+  card: {
+    ...borderPrimary,
     alignItems: "center",
-    borderRadius: 6,
-    flex: 1,
+    backgroundColor: "#ffffff",
+    borderRadius: 12,
+    elevation: 2,
+    flexDirection: "row",
+    gap: 14,
+    minHeight: 128,
+    padding: 18,
+    shadowColor: colors.primary,
+    shadowOffset: { height: 6, width: 0 },
+    shadowOpacity: 0.07,
+    shadowRadius: 14,
+  },
+  cardPressed: {
+    backgroundColor: "#f8fbfc",
+    opacity: 0.9,
+    transform: [{ scale: 0.99 }],
+  },
+  iconFrame: {
+    alignItems: "center",
+    backgroundColor: "rgba(28, 184, 178, 0.12)",
+    borderRadius: 12,
+    height: 52,
     justifyContent: "center",
-    minHeight: 46,
-    paddingVertical: 10,
+    width: 52,
   },
-
-  filterButtonActive: {
-    backgroundColor: colors.secondary,
+  icon: {
+    height: 26,
+    tintColor: colors.secondary,
+    width: 26,
   },
-
-  filterButtonText: {
-    color: colors.primary,
+  cardCopy: {
+    flex: 1,
+    gap: 3,
+    minWidth: 0,
+  },
+  cardEyebrow: {
+    color: colors.secondary,
     fontFamily: fonts.body,
-    fontSize: 13,
+    fontSize: 11,
+    fontWeight: fontWeights.bold,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  cardTitle: {
+    color: colors.primary,
+    fontFamily: fonts.heading,
+    fontSize: 19,
     fontWeight: fontWeights.semibold,
   },
-
-  filterButtonTextActive: {
-    color: "#ffffff",
+  cardDescription: {
+    color: "#647286",
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
   },
-
-  formContainer: {
-    flex: 1,
-    paddingTop: 24,
+  arrow: {
+    color: colors.primary,
+    fontFamily: fonts.body,
+    fontSize: 30,
+    lineHeight: 32,
   },
 });
