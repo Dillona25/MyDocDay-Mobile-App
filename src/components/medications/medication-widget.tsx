@@ -1,21 +1,22 @@
 import { HapticButton } from "@/components/common/HapticButton";
 import { formatMedicationSchedule } from "@/components/medications/medication-display";
-import { useMedicationUiPreview } from "@/hooks/useMedicationUiPreview";
+import { useMedications } from "@/hooks/useMedications";
 import { useAuth } from "@/store/auth/AuthContext";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
 import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import { Image } from "expo-image";
-import { router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { router, type Href } from "expo-router";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 const maximumVisibleMedications = 2;
 
 export function MedicationWidget() {
   const { user } = useAuth();
   const { matchesCareMember } = useCareScope();
-  const { medications } = useMedicationUiPreview();
+  const { error, isLoading, medications, refreshMedications } =
+    useMedications();
   const activeMedications = medications.filter(
     (medication) =>
       medication.status === "active" &&
@@ -31,14 +32,42 @@ export function MedicationWidget() {
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>Medications</Text>
-          <Text style={styles.summary}>{activeMedications.length} active</Text>
+          <Text style={styles.summary}>
+            {isLoading ? "Loading..." : `${activeMedications.length} active`}
+          </Text>
         </View>
       </View>
 
-      {visibleMedications.length > 0 ? (
+      {isLoading ? (
+        <View style={styles.loadingState}>
+          <ActivityIndicator color={colors.secondary} />
+          <Text style={styles.emptyText}>Loading medications...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyTitle}>Medications unavailable</Text>
+          <Text style={styles.emptyText}>{error}</Text>
+          <HapticButton
+            onPress={() => void refreshMedications()}
+            style={styles.retryButton}
+          >
+            <Text style={styles.retryButtonText}>Try Again</Text>
+          </HapticButton>
+        </View>
+      ) : visibleMedications.length > 0 ? (
         <View style={styles.list}>
           {visibleMedications.map((medication) => (
-            <View key={medication.id} style={styles.row}>
+            <HapticButton
+              accessibilityHint="Opens medication details"
+              accessibilityRole="button"
+              key={medication.id}
+              onPress={() =>
+                router.push(
+                  `/dashboard/medications/${medication.id}` as Href,
+                )
+              }
+              style={styles.row}
+            >
               <View style={styles.iconFrame}>
                 <Image
                   contentFit="contain"
@@ -51,13 +80,16 @@ export function MedicationWidget() {
                   {medication.name}
                 </Text>
                 <Text numberOfLines={1} style={styles.schedule}>
-                  {formatMedicationSchedule(medication.schedule)}
+                  {formatMedicationSchedule(
+                    medication.schedule,
+                    medication.startDate,
+                  )}
                 </Text>
                 <Text style={styles.person}>
                   For {medication.careMember?.firstName || user?.firstName || "Account owner"}
                 </Text>
               </View>
-            </View>
+            </HapticButton>
           ))}
         </View>
       ) : (
@@ -165,6 +197,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 24,
   },
+  loadingState: {
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 26,
+  },
   emptyTitle: {
     color: colors.primary,
     fontFamily: fonts.heading,
@@ -178,6 +216,20 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: 5,
     textAlign: "center",
+  },
+  retryButton: {
+    borderColor: colors.primary,
+    borderRadius: 7,
+    borderWidth: 1,
+    marginTop: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+  },
+  retryButtonText: {
+    color: colors.primary,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    fontWeight: fontWeights.semibold,
   },
   footerButton: {
     alignItems: "center",

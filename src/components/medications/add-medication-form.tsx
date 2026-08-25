@@ -6,7 +6,7 @@ import {
   formatMedicationSchedule,
   formatMedicationTime,
 } from "@/components/medications/medication-display";
-import { useMedicationUiPreview } from "@/hooks/useMedicationUiPreview";
+import { useCreateMedication } from "@/hooks/useCreateMedication";
 import { useProviders } from "@/hooks/useProviders";
 import { useAuth } from "@/store/auth/AuthContext";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
@@ -17,13 +17,15 @@ import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type {
   MedicationCadenceType,
+  CreateMedicationInput,
   MedicationScheduleUiModel,
+  MedicationUiModel,
   MedicationWeekday,
 } from "@/types/medication";
 import { Picker } from "@react-native-picker/picker";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -35,6 +37,7 @@ import {
 const steps = ["Person", "Details", "Schedule", "Review"] as const;
 const maximumMedicationDate = new Date(2100, 11, 31);
 const minimumMedicationDate = new Date(1900, 0, 1);
+const maximumReminderTimes = 20;
 
 const weekdayOptions: { label: string; value: MedicationWeekday }[] = [
   { label: "S", value: 0 },
@@ -123,35 +126,77 @@ function getProviderName(provider: ReturnType<typeof useProviders>["providers"][
     : [provider.firstName, provider.lastName].filter(Boolean).join(" ");
 }
 
-export function AddMedicationForm() {
-  const { user } = useAuth();
-  const { addMedication } = useMedicationUiPreview();
+type AddMedicationFormProps = {
+  initialMedication?: MedicationUiModel;
+  isSubmitting?: boolean;
+  mode?: "create" | "edit";
+  onEditSubmit?: (data: CreateMedicationInput) => void | Promise<void>;
+};
+
+export function AddMedicationForm({
+  initialMedication,
+  isSubmitting = false,
+  mode = "create",
+  onEditSubmit,
+}: AddMedicationFormProps) {
+  const { token, user } = useAuth();
+  const createMedicationMutation = useCreateMedication();
   const { careMembers, scope } = useCareScope();
   const { isLoading: providersLoading, providers } = useProviders();
   const { showToast } = useToast();
   const [stepIndex, setStepIndex] = useState(0);
   const [personValue, setPersonValue] = useState(() =>
-    scope.type === "member" ? String(scope.careMemberId) : "self",
+    initialMedication
+      ? initialMedication.careMemberId
+        ? String(initialMedication.careMemberId)
+        : "self"
+      : scope.type === "member"
+          ? String(scope.careMemberId)
+          : "self",
   );
-  const [name, setName] = useState("");
-  const [strength, setStrength] = useState("");
-  const [form, setForm] = useState("");
-  const [instructions, setInstructions] = useState("");
-  const [providerId, setProviderId] = useState("");
-  const [draftProviderId, setDraftProviderId] = useState("");
+  const [personWasManuallySelected, setPersonWasManuallySelected] =
+    useState(false);
+  const [name, setName] = useState(initialMedication?.name ?? "");
+  const [strength, setStrength] = useState(initialMedication?.strength ?? "");
+  const [form, setForm] = useState(initialMedication?.form ?? "");
+  const [instructions, setInstructions] = useState(
+    initialMedication?.instructions ?? "",
+  );
+  const [providerId, setProviderId] = useState(
+    initialMedication?.providerId ? String(initialMedication.providerId) : "",
+  );
+  const [draftProviderId, setDraftProviderId] = useState(providerId);
   const [showProviderPicker, setShowProviderPicker] = useState(false);
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [startDate, setStartDate] = useState(initialMedication?.startDate ?? "");
+  const [endDate, setEndDate] = useState(initialMedication?.endDate ?? "");
   const [activeDatePicker, setActiveDatePicker] = useState<
     "start" | "end" | null
   >(null);
-  const [notes, setNotes] = useState("");
-  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
+  const [notes, setNotes] = useState(initialMedication?.notes ?? "");
+  const [showOptionalDetails, setShowOptionalDetails] = useState(
+    Boolean(
+      initialMedication?.strength ||
+        initialMedication?.form ||
+        initialMedication?.instructions ||
+        initialMedication?.providerId ||
+        initialMedication?.startDate ||
+        initialMedication?.endDate ||
+        initialMedication?.notes,
+    ),
+  );
   const [cadenceType, setCadenceType] =
-    useState<MedicationCadenceType | null>(null);
-  const [daysOfWeek, setDaysOfWeek] = useState<MedicationWeekday[]>([]);
-  const [intervalDays, setIntervalDays] = useState("1");
-  const [reminderTimes, setReminderTimes] = useState<string[]>([]);
+    useState<MedicationCadenceType | null>(
+      initialMedication?.schedule.cadenceType ?? null,
+    );
+  const [daysOfWeek, setDaysOfWeek] = useState<MedicationWeekday[]>(
+    initialMedication?.schedule.daysOfWeek ?? [],
+  );
+  const [intervalDays, setIntervalDays] = useState(
+    String(initialMedication?.schedule.intervalDays ?? 1),
+  );
+  const [reminderTimes, setReminderTimes] = useState<string[]>(
+    initialMedication?.schedule.reminderTimes ?? [],
+  );
   const [activeReminderIndex, setActiveReminderIndex] = useState<
     number | "new" | null
   >(null);
@@ -187,19 +232,29 @@ export function AddMedicationForm() {
   const selectedCareMember =
     personValue === "self"
       ? null
-      : careMembers.find((member) => String(member.id) === personValue) ?? null;
+      : careMembers.find((member) => String(member.id) === personValue) ??
+        (initialMedication?.careMember?.id === Number(personValue)
+          ? initialMedication.careMember
+          : null);
   const personName =
     selectedCareMember?.firstName || user?.firstName || "Account owner";
-  const availableProviders = providers.filter((provider) =>
+  const prescribingProviders = providers.filter(
+    (provider) => provider.type === "provider",
+  );
+  const availableProviders = prescribingProviders.filter((provider) =>
     personValue === "self"
       ? provider.isForAccountOwner
       : provider.careMembers.some(
           (member) => String(member.id) === personValue,
         ),
   );
-  const selectedProvider = availableProviders.find(
+  const selectedProvider = prescribingProviders.find(
     (provider) => String(provider.id) === providerId,
   );
+  const selectableProviders = selectedProvider &&
+    !availableProviders.some((provider) => provider.id === selectedProvider.id)
+      ? [selectedProvider, ...availableProviders]
+      : availableProviders;
   const selectedProviderName = selectedProvider
     ? getProviderName(selectedProvider)
     : null;
@@ -235,6 +290,20 @@ export function AddMedicationForm() {
         : stepIndex === 2
           ? hasValidSchedule
           : Boolean(schedule && name.trim() && personValue);
+
+  // The persisted family scope loads asynchronously on a cold app start. Keep
+  // the create form aligned until the user explicitly chooses someone.
+  useEffect(() => {
+    if (
+      mode !== "create" ||
+      personWasManuallySelected ||
+      scope.type !== "member"
+    ) {
+      return;
+    }
+
+    setPersonValue(String(scope.careMemberId));
+  }, [mode, personWasManuallySelected, scope]);
 
   function validateCurrentStep() {
     if (stepIndex === 0 && !personValue) {
@@ -299,26 +368,44 @@ export function AddMedicationForm() {
     setStepIndex((current) => Math.max(current - 1, 0));
   }
 
-  async function savePreviewMedication() {
-    if (!schedule || !name.trim() || !personValue) return;
+  async function saveMedication() {
+    if (!schedule || !name.trim() || !personValue || isSubmitting) return;
 
-    const medication = addMedication({
-      careMemberId: selectedCareMember?.id ?? null,
-      endDate: endDate || null,
-      form: form.trim() || null,
-      instructions: instructions.trim() || null,
+    const data = buildMedicationPayload({
+      careMemberId: selectedCareMember?.id,
+      endDate,
+      form,
+      instructions,
       name,
-      notes: notes.trim() || null,
-      providerId: selectedProvider?.id ?? null,
-      providerName: selectedProviderName,
+      notes,
+      providerId: selectedProvider?.id,
       schedule,
-      startDate: startDate || null,
-      strength: strength.trim() || null,
+      startDate,
+      strength,
     });
 
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    showToast(`${medication.name} added`, "success");
-    router.replace("/dashboard/medications");
+    if (mode === "edit") {
+      await onEditSubmit?.(data);
+      return;
+    }
+
+    if (!token) {
+      showToast("Your session has expired. Please sign in again.", "error");
+      return;
+    }
+
+    try {
+      const result = await createMedicationMutation.mutateAsync([data, token]);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast(`${result.medication.name} added`, "success");
+      router.replace("/dashboard/medications");
+    } catch (error) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast(
+        error instanceof Error ? error.message : "Unable to add medication.",
+        "error",
+      );
+    }
   }
 
   return (
@@ -377,6 +464,7 @@ export function AddMedicationForm() {
             careMembers={careMembers}
             errorMessage={personError ?? undefined}
             onChange={({ isForAccountOwner, careMemberIds }) => {
+              setPersonWasManuallySelected(true);
               setPersonValue(
                 isForAccountOwner ? "self" : String(careMemberIds[0] ?? ""),
               );
@@ -537,7 +625,7 @@ export function AddMedicationForm() {
                   style={styles.providerPicker}
                 >
                   <Picker.Item label="No provider linked" value="" />
-                  {availableProviders.map((provider) => (
+                  {selectableProviders.map((provider) => (
                     <Picker.Item
                       key={provider.id}
                       label={getProviderName(provider)}
@@ -726,11 +814,22 @@ export function AddMedicationForm() {
 
               <HapticButton
                 accessibilityRole="button"
+                accessibilityState={{
+                  disabled: reminderTimes.length >= maximumReminderTimes,
+                }}
+                disabled={reminderTimes.length >= maximumReminderTimes}
                 onPress={() => setActiveReminderIndex("new")}
-                style={styles.addTimeButton}
+                style={[
+                  styles.addTimeButton,
+                  reminderTimes.length >= maximumReminderTimes
+                    ? buttonDisabled
+                    : null,
+                ]}
               >
                 <Text style={styles.addTimeButtonText}>
-                  {reminderTimes.length > 0
+                  {reminderTimes.length >= maximumReminderTimes
+                    ? "Maximum 20 reminder times"
+                    : reminderTimes.length > 0
                     ? "+ Add another time"
                     : "+ Add reminder time"}
                 </Text>
@@ -754,7 +853,7 @@ export function AddMedicationForm() {
       {stepIndex === 3 && schedule ? (
         <View style={styles.stepContent}>
           <StepHeading
-            description="Confirm the person, medication name, and cadence you entered."
+            description="Confirm the person, medication information, and reminder schedule you entered."
             title="Review medication"
           />
           <View style={styles.reviewCard}>
@@ -769,7 +868,7 @@ export function AddMedicationForm() {
             ) : null}
             <ReviewRow
               label="Schedule"
-              value={formatMedicationSchedule(schedule)}
+              value={formatMedicationSchedule(schedule, startDate)}
             />
             {startDate ? (
               <ReviewRow
@@ -792,6 +891,20 @@ export function AddMedicationForm() {
             {notes.trim() ? (
               <ReviewRow label="Notes" value={notes.trim()} />
             ) : null}
+          </View>
+          <View style={styles.confirmationNotice}>
+            <Text style={styles.confirmationTitle}>
+              {schedule.reminderTimes.length > 0
+                ? "Reminders will follow this schedule"
+                : "No scheduled reminders"}
+            </Text>
+            <Text style={styles.confirmationText}>
+              {schedule.reminderTimes.length > 0
+                ? `MyDocDay will remind you about ${
+                    selectedCareMember ? `${personName}'s ` : "your "
+                  }${name.trim()} according to the schedule above.`
+                : "MyDocDay will keep this medication in your list without creating scheduled reminders."}
+            </Text>
           </View>
           <View style={styles.safetyNotice}>
             <Text style={styles.safetyTitle}>Your schedule, your instructions</Text>
@@ -842,6 +955,15 @@ export function AddMedicationForm() {
             (time, index) => time === value && index !== editingIndex,
           );
 
+          if (
+            activeReminderIndex === "new" &&
+            reminderTimes.length >= maximumReminderTimes
+          ) {
+            setCadenceError("A medication can have up to 20 reminder times.");
+            setActiveReminderIndex(null);
+            return;
+          }
+
           if (isDuplicate) {
             setCadenceError("That reminder time has already been added.");
             setActiveReminderIndex(null);
@@ -886,22 +1008,97 @@ export function AddMedicationForm() {
         )}
         <HapticButton
           accessibilityRole="button"
-          disabled={!isCurrentStepValid}
+          disabled={
+            !isCurrentStepValid ||
+            isSubmitting ||
+            createMedicationMutation.isPending
+          }
           onPress={
-            stepIndex === 3 ? savePreviewMedication : continueToNextStep
+            stepIndex === 3 ? saveMedication : continueToNextStep
           }
           style={[
             styles.primaryButton,
-            !isCurrentStepValid ? buttonDisabled : null,
+            !isCurrentStepValid ||
+            isSubmitting ||
+            createMedicationMutation.isPending
+              ? buttonDisabled
+              : null,
           ]}
         >
           <Text style={styles.primaryButtonText}>
-            {stepIndex === 3 ? "Save Medication" : "Continue"}
+            {stepIndex === 3
+              ? isSubmitting || createMedicationMutation.isPending
+                ? "Saving..."
+                : mode === "edit"
+                  ? "Save Changes"
+                  : "Save Medication"
+              : "Continue"}
           </Text>
         </HapticButton>
       </View>
     </ScrollView>
   );
+}
+
+function buildMedicationPayload({
+  careMemberId,
+  endDate,
+  form,
+  instructions,
+  name,
+  notes,
+  providerId,
+  schedule,
+  startDate,
+  strength,
+}: {
+  careMemberId?: number;
+  endDate: string;
+  form: string;
+  instructions: string;
+  name: string;
+  notes: string;
+  providerId?: number;
+  schedule: MedicationScheduleUiModel;
+  startDate: string;
+  strength: string;
+}): CreateMedicationInput {
+  const commonSchedule =
+    schedule.cadenceType === "none"
+      ? null
+      : {
+          cadenceType: schedule.cadenceType,
+          daysOfWeek:
+            schedule.cadenceType === "weekly"
+              ? schedule.daysOfWeek
+              : undefined,
+          intervalValue:
+            schedule.cadenceType === "interval"
+              ? schedule.intervalDays ?? 1
+              : 1,
+          isEnabled: true,
+        };
+  const schedules = !commonSchedule
+    ? []
+    : schedule.cadenceType === "as_needed"
+      ? [commonSchedule]
+      : schedule.reminderTimes.map((reminderTime) => ({
+          ...commonSchedule,
+          reminderTime,
+        }));
+
+  return {
+    ...(careMemberId ? { careMemberId } : {}),
+    ...(endDate ? { endDate } : {}),
+    ...(form.trim() ? { form: form.trim() } : {}),
+    ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
+    name: name.trim(),
+    ...(notes.trim() ? { notes: notes.trim() } : {}),
+    ...(providerId ? { providerId } : {}),
+    schedules,
+    ...(startDate ? { startDate } : {}),
+    ...(strength.trim() ? { strength: strength.trim() } : {}),
+  };
 }
 
 function StepHeading({
@@ -1390,6 +1587,27 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: fontWeights.semibold,
     lineHeight: 21,
+  },
+  confirmationNotice: {
+    backgroundColor: "rgba(31, 53, 87, 0.06)",
+    borderLeftColor: colors.primary,
+    borderLeftWidth: 3,
+    borderRadius: 6,
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  confirmationTitle: {
+    color: colors.primary,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    fontWeight: fontWeights.bold,
+  },
+  confirmationText: {
+    color: "#536173",
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
   },
   safetyNotice: {
     backgroundColor: "rgba(28, 184, 178, 0.09)",

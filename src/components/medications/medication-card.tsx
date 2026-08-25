@@ -5,12 +5,15 @@ import { fonts, fontWeights } from "@/theme/fonts";
 import type { MedicationUiModel } from "@/types/medication";
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
+import { HapticButton } from "@/components/common/HapticButton";
 
 export function MedicationCard({
   medication,
+  onPress,
   ownerName,
 }: {
   medication: MedicationUiModel;
+  onPress?: () => void;
   ownerName: string;
 }) {
   const personName = medication.careMember?.firstName || ownerName;
@@ -19,7 +22,13 @@ export function MedicationCard({
     .join(" / ");
 
   return (
-    <View style={styles.card}>
+    <HapticButton
+      accessibilityHint={onPress ? "Opens medication details" : undefined}
+      accessibilityRole={onPress ? "button" : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={styles.card}
+    >
       <View style={styles.headerRow}>
         <View style={styles.iconFrame}>
           <Image
@@ -52,11 +61,24 @@ export function MedicationCard({
       </View>
 
       <Text style={styles.schedule}>
-        {formatMedicationSchedule(medication.schedule)}
+        {formatMedicationSchedule(medication.schedule, medication.startDate)}
       </Text>
 
       <View style={styles.metadataRow}>
-        <Text style={styles.metadata}>For {personName}</Text>
+        <View
+          accessibilityLabel={`For ${personName}`}
+          accessible
+          style={styles.assignee}
+        >
+          <Image
+            contentFit="contain"
+            source={require("../../assets/people-roof-solid-full.svg")}
+            style={styles.assigneeIcon}
+          />
+          <Text numberOfLines={1} style={styles.assigneeText}>
+            For {personName}
+          </Text>
+        </View>
         {medication.providerName ? (
           <>
             <View style={styles.metadataDivider} />
@@ -66,7 +88,7 @@ export function MedicationCard({
           </>
         ) : null}
       </View>
-    </View>
+    </HapticButton>
   );
 }
 
@@ -142,6 +164,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexDirection: "row",
     gap: 8,
+  },
+  assignee: {
+    alignItems: "center",
+    backgroundColor: "rgba(28, 184, 178, 0.1)",
+    borderRadius: 5,
+    flexDirection: "row",
+    gap: 4,
+    maxWidth: 100,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  assigneeIcon: {
+    height: 10,
+    tintColor: "#39716f",
+    width: 11,
+  },
+  assigneeText: {
+    color: "#39716f",
+    flexShrink: 1,
+    fontFamily: fonts.body,
+    fontSize: 10,
+    fontWeight: fontWeights.bold,
   },
   metadata: {
     color: "#7b8798",

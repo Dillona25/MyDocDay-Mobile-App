@@ -33,7 +33,22 @@ function joinReadableList(values: string[]) {
   return `${values.slice(0, -1).join(", ")}, and ${values.at(-1)}`;
 }
 
-export function formatMedicationSchedule(schedule: MedicationScheduleUiModel) {
+function formatMedicationDate(dateValue: string) {
+  const [year, month, day] = dateValue.slice(0, 10).split("-").map(Number);
+
+  if (!year || !month || !day) return dateValue;
+
+  return new Intl.DateTimeFormat(undefined, {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(year, month - 1, day));
+}
+
+export function formatMedicationSchedule(
+  schedule: MedicationScheduleUiModel,
+  startDate?: string | null,
+) {
   if (schedule.cadenceType === "as_needed") {
     return "As needed - no scheduled reminders";
   }
@@ -59,5 +74,9 @@ export function formatMedicationSchedule(schedule: MedicationScheduleUiModel) {
   }
 
   const intervalDays = schedule.intervalDays;
-  return `Every ${intervalDays} ${intervalDays === 1 ? "day" : "days"}${timeLabel}`;
+  const startLabel = startDate
+    ? ` beginning ${formatMedicationDate(startDate)}`
+    : "";
+
+  return `Every ${intervalDays} ${intervalDays === 1 ? "day" : "days"}${startLabel}${timeLabel}`;
 }

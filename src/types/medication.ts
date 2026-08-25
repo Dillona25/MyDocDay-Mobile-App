@@ -24,6 +24,32 @@ export type MedicationScheduleUiModel = {
   reminderTimes: string[];
 };
 
+export type MedicationScheduleInput = {
+  cadenceType: Exclude<MedicationCadenceType, "none"> | "custom";
+  daysOfWeek?: MedicationWeekday[];
+  intervalValue: number;
+  isEnabled: boolean;
+  reminderTime?: string;
+};
+
+export type CreateMedicationInput = {
+  careMemberId?: number;
+  endDate?: string;
+  form?: string;
+  instructions?: string;
+  name: string;
+  notes?: string;
+  providerId?: number;
+  schedules: MedicationScheduleInput[];
+  startDate?: string;
+  strength?: string;
+};
+
+export type UpdateMedicationInput = CreateMedicationInput & {
+  medicationId: number;
+  status: MedicationStatus;
+};
+
 // Shared by medication list cards, detail screens, and add/edit review screens.
 // Strength, form, and instructions are stored as user-entered reference text;
 // MyDocDay does not verify or recommend any of these values.
@@ -39,6 +65,7 @@ export type MedicationUiModel = {
   form: string | null;
   instructions: string | null;
   schedule: MedicationScheduleUiModel;
+  sourceSchedules: MedicationScheduleInput[];
   startDate: string | null;
   endDate: string | null;
   notes: string | null;

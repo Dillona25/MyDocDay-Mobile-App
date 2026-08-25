@@ -2,7 +2,7 @@ import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { CareScopeSelector } from "@/components/family/care-scope-selector";
 import { MedicationCard } from "@/components/medications/medication-card";
-import { useMedicationUiPreview } from "@/hooks/useMedicationUiPreview";
+import { useMedications } from "@/hooks/useMedications";
 import { useAuth } from "@/store/auth/AuthContext";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
 import { colors } from "@/theme/colors";
@@ -29,7 +29,8 @@ export default function MedicationsScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const { user } = useAuth();
   const { matchesCareMember } = useCareScope();
-  const { error, isLoading, medications } = useMedicationUiPreview();
+  const { error, isLoading, medications, refreshMedications } =
+    useMedications();
   const [activeFilter, setActiveFilter] =
     useState<MedicationStatus>("active");
   const visibleMedications = medications.filter(
@@ -112,7 +113,18 @@ export default function MedicationsScreen() {
           </View>
         ) : null}
 
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {error ? (
+          <View style={styles.errorState}>
+            <Text style={styles.errorText}>{error}</Text>
+            <HapticButton
+              accessibilityRole="button"
+              onPress={() => void refreshMedications()}
+              style={styles.retryButton}
+            >
+              <Text style={styles.retryButtonText}>Try Again</Text>
+            </HapticButton>
+          </View>
+        ) : null}
 
         {!isLoading && !error && visibleMedications.length > 0 ? (
           <View style={styles.list}>
@@ -120,6 +132,11 @@ export default function MedicationsScreen() {
               <MedicationCard
                 key={medication.id}
                 medication={medication}
+                onPress={() =>
+                  router.push(
+                    `/dashboard/medications/${medication.id}` as Href,
+                  )
+                }
                 ownerName={user?.firstName || "Account owner"}
               />
             ))}
@@ -263,7 +280,32 @@ const styles = StyleSheet.create({
     color: "#d24747",
     fontFamily: fonts.body,
     fontSize: 14,
-    paddingVertical: 18,
+    lineHeight: 20,
+    textAlign: "center",
+  },
+  errorState: {
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    borderColor: "rgba(210, 71, 71, 0.18)",
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 12,
+    padding: 20,
+  },
+  retryButton: {
+    alignItems: "center",
+    borderColor: colors.primary,
+    borderRadius: 8,
+    borderWidth: 1,
+    justifyContent: "center",
+    minHeight: 42,
+    paddingHorizontal: 18,
+  },
+  retryButtonText: {
+    color: colors.primary,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    fontWeight: fontWeights.semibold,
   },
   list: {
     gap: 12,
