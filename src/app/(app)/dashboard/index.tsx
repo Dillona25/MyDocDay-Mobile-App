@@ -3,7 +3,6 @@ import { AppointmentWidget } from "@/components/appointments/appointment-widget"
 import { HapticButton } from "@/components/common/HapticButton";
 import { ReorderableDashboardWidget } from "@/components/dashboard/reorderable-dashboard-widget";
 import { UserBar } from "@/components/dashboard/user-bar";
-import { CareScopeSelector } from "@/components/family/care-scope-selector";
 import { FamilyWidget } from "@/components/family/family-widget";
 import { MedicationWidget } from "@/components/medications/medication-widget";
 import { ProviderWidget } from "@/components/providers/provider-widget";
@@ -373,8 +372,6 @@ export default function DashboardScreen() {
 
         <View style={styles.widgetContent}>
           <AppointmentReviewBanner />
-          <CareScopeSelector />
-
           <View style={styles.widgetList}>
             {draftOrder.map((id) => {
               const widget = renderWidget(id);

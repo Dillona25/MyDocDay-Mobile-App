@@ -1,4 +1,5 @@
 import { queryClient } from "@/query/query-client";
+import { AppLockProvider } from "@/store/app-lock/AppLockContext";
 import { AuthProvider } from "@/store/auth/AuthContext";
 import { CareScopeProvider } from "@/store/care-scope/CareScopeContext";
 import { ToastProvider } from "@/store/ToastContext";
@@ -10,9 +11,11 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <AuthProvider>
-          <CareScopeProvider>
-            <Stack />
-          </CareScopeProvider>
+          <AppLockProvider>
+            <CareScopeProvider>
+              <Stack />
+            </CareScopeProvider>
+          </AppLockProvider>
         </AuthProvider>
       </ToastProvider>
     </QueryClientProvider>

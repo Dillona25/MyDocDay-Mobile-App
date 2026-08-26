@@ -1,7 +1,6 @@
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { AppointmentReviewAssignee } from "@/components/appointments/appointment-review-assignee";
-import { CareScopeSelector } from "@/components/family/care-scope-selector";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
 import { useAuth } from "@/store/auth/AuthContext";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
@@ -47,10 +46,6 @@ export default function AppointmentReviewQueueScreen() {
             Capture next steps from your appointments, or confirm there is
             nothing left to do.
           </Text>
-        </View>
-
-        <View style={styles.scopeSelector}>
-          <CareScopeSelector />
         </View>
 
         {isLoading ? (
@@ -151,7 +146,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
   },
-  scopeSelector: { paddingTop: 18 },
   list: { gap: 11, paddingTop: 24 },
   queueCount: {
     color: "#6b7788",
