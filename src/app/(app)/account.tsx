@@ -36,6 +36,7 @@ const accountItems: AccountItem[] = [
     label: "Settings",
     description: "Notifications and app preferences",
     icon: require("../../assets/gear-solid-full.svg"),
+    route: "/settings" as Href,
   },
 ];
 
