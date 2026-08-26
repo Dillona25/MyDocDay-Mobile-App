@@ -7,6 +7,7 @@ import { useToast } from "@/store/ToastContext";
 import { useAuth } from "@/store/auth/AuthContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import * as Haptics from "expo-haptics";
 import { router, type Href, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -53,7 +54,8 @@ export default function HealthReminderDetailsScreen() {
       setDeleteModalVisible(false);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast("Health reminder deleted successfully", "success");
-      router.replace("/reminders" as Href);
+      await waitForToastPresentation();
+      router.dismissTo("/reminders" as Href);
     } catch (deleteError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(
@@ -75,7 +77,10 @@ export default function HealthReminderDetailsScreen() {
         <View style={styles.centeredState}>
           <Text style={styles.stateTitle}>Reminder not available</Text>
           <Text style={styles.stateText}>{error || "This health reminder could not be found."}</Text>
-          <HapticButton onPress={() => router.replace("/reminders" as Href)} style={styles.returnButton}>
+          <HapticButton
+            onPress={() => router.dismissTo("/reminders" as Href)}
+            style={styles.returnButton}
+          >
             <Text style={styles.returnButtonText}>Return to reminders</Text>
           </HapticButton>
         </View>

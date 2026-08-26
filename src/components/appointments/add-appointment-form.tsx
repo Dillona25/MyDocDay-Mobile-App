@@ -28,6 +28,7 @@ import {
 } from "@/theme/forms";
 import type { AppointmentFormData } from "@/types/appointment-form";
 import type { Provider } from "@/types/provider";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import { formatProviderLocation } from "@/api/providers/provider-location";
 import DateTimePicker, {
   DateTimePickerAndroid,
@@ -434,6 +435,7 @@ export default function AddAppointmentForm({
       setSelectedTime(nextDate);
       setActivePicker(null);
       reset(createInitialAppointmentFormData(nextDate, scope));
+      await waitForToastPresentation();
       onCreateSuccess?.();
     } catch (requestError) {
       console.log(requestError);

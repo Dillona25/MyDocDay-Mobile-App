@@ -9,7 +9,7 @@ export default function AddProviderScreen() {
       eyebrow="Care team"
       title="Add Provider"
     >
-      <AddProviderForm onCreateSuccess={() => router.replace("/providers")} />
+      <AddProviderForm onCreateSuccess={() => router.navigate("/providers")} />
     </AddFlowScreen>
   );
 }

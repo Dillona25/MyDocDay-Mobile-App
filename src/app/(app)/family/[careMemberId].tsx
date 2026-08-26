@@ -150,7 +150,7 @@ export default function FamilyMemberDetailsScreen() {
             {error || "This person could not be found in your family list."}
           </Text>
           <HapticButton
-            onPress={() => router.replace("/family" as Href)}
+            onPress={() => router.dismissTo("/family" as Href)}
             style={styles.returnButton}
           >
             <Text style={styles.returnButtonText}>Return to family</Text>

@@ -9,7 +9,7 @@ export default function AddReminderScreen() {
       eyebrow="Health reminders"
       title="Add Health Reminder"
     >
-      <AddCareTaskForm onCreateSuccess={() => router.replace("/reminders")} />
+      <AddCareTaskForm onCreateSuccess={() => router.navigate("/reminders")} />
     </AddFlowScreen>
   );
 }

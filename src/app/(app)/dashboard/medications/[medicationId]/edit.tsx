@@ -8,6 +8,7 @@ import { useAuth } from "@/store/auth/AuthContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { CreateMedicationInput } from "@/types/medication";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import * as Haptics from "expo-haptics";
 import { router, type Href, useLocalSearchParams } from "expo-router";
 import {
@@ -49,7 +50,9 @@ export default function EditMedicationScreen() {
             {error || "This medication could not be found."}
           </Text>
           <HapticButton
-            onPress={() => router.replace("/dashboard/medications" as Href)}
+            onPress={() =>
+              router.dismissTo("/dashboard/medications" as Href)
+            }
             style={styles.returnButton}
           >
             <Text style={styles.returnButtonText}>Return to medications</Text>
@@ -76,9 +79,8 @@ export default function EditMedicationScreen() {
       ]);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(`${result.medication.name} updated`, "success");
-      router.replace(
-        `/dashboard/medications/${medication.id}` as Href,
-      );
+      await waitForToastPresentation();
+      router.dismissTo(`/dashboard/medications/${medication.id}` as Href);
     } catch (updateError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

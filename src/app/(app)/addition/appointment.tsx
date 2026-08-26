@@ -10,7 +10,7 @@ export default function AddAppointmentScreen() {
       title="Add Appointment"
     >
       <AddAppointmentForm
-        onCreateSuccess={() => router.replace("/appointments")}
+        onCreateSuccess={() => router.navigate("/appointments")}
       />
     </AddFlowScreen>
   );

@@ -76,7 +76,7 @@ export default function SettingsScreen() {
             description="Set one widget order used across every family view."
             icon={require("../../assets/gear-solid-full.svg")}
             label="Arrange dashboard"
-            onPress={() => router.replace("/dashboard?arrange=true" as Href)}
+            onPress={() => router.navigate("/dashboard?arrange=true" as Href)}
           />
         </SettingsSection>
 

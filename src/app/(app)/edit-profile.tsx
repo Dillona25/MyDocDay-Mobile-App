@@ -21,6 +21,7 @@ import {
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import { field, fieldStack, label, textInput } from "@/theme/forms";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import { Picker } from "@react-native-picker/picker";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
@@ -174,7 +175,8 @@ export default function EditProfileScreen() {
         Haptics.NotificationFeedbackType.Success,
       );
       showToast("Profile updated successfully", "success");
-      router.replace("/account");
+      await waitForToastPresentation();
+      router.navigate("/account");
     } catch (error) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

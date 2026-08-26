@@ -8,6 +8,7 @@ import { useToast } from "@/store/ToastContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { CareMemberFormSubmission } from "@/types/care-member";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import * as Haptics from "expo-haptics";
 import { router, type Href } from "expo-router";
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -48,7 +49,8 @@ export default function AddFamilyMemberScreen() {
           : `${result.careMember.firstName} added to your family`,
         photoFailed ? "error" : "success",
       );
-      router.replace("/family" as Href);
+      await waitForToastPresentation();
+      router.dismissTo("/family" as Href);
     } catch (error) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

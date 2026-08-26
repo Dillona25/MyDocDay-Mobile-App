@@ -20,6 +20,7 @@ import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { Provider, ProviderType } from "@/types/provider";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import * as Haptics from "expo-haptics";
 import { router, type Href, useLocalSearchParams } from "expo-router";
 import {
@@ -313,9 +314,10 @@ export default function DashboardScreen() {
     try {
       await persistOrder(draftOrderRef.current);
       setIsArranging(false);
-      router.replace("/dashboard" as Href);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast("Dashboard order saved", "success");
+      await waitForToastPresentation();
+      router.replace("/dashboard" as Href);
     } catch {
       showToast("Unable to save the dashboard order.", "error");
     }
