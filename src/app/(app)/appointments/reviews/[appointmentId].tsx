@@ -1,6 +1,10 @@
 import { PickerModal } from "@/components/common/PickerModal";
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
+import {
+  AppointmentReviewAssignee,
+  getAppointmentReviewAssignee,
+} from "@/components/appointments/appointment-review-assignee";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
 import { useCompleteAppointmentReview } from "@/hooks/useCompleteAppointmentReview";
 import { useToast } from "@/store/ToastContext";
@@ -120,7 +124,7 @@ export default function AppointmentReviewScreen() {
   const numericAppointmentId = Number(appointmentId);
   const { reviews, isLoading, error } = useAppointmentReviews();
   const completeReviewMutation = useCompleteAppointmentReview();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { showToast } = useToast();
   const [outcome, setOutcome] = useState<AppointmentReviewOutcome | null>(null);
   const [followUpChoice, setFollowUpChoice] =
@@ -137,6 +141,11 @@ export default function AppointmentReviewScreen() {
     useState<ReplacementPicker>(null);
   const review = reviews.find(
     (reviewItem) => reviewItem.appointmentId === numericAppointmentId,
+  );
+  const assignee = getAppointmentReviewAssignee(
+    review?.careMemberId ?? null,
+    review?.careMemberName ?? null,
+    user?.firstName,
   );
   const activeDateAction = actions.find(
     (action) => action.id === activeDateActionId,
@@ -338,8 +347,23 @@ export default function AppointmentReviewScreen() {
           </Text>
         </View>
 
+        <View style={styles.assigneeContext}>
+          <AppointmentReviewAssignee
+            careMemberId={review.careMemberId}
+            careMemberName={review.careMemberName}
+            ownerName={user?.firstName}
+          />
+          <Text style={styles.assigneeContextText}>
+            This follow-up is for {assignee.name}. Any Health Actions or
+            replacement appointment created here will stay assigned to{" "}
+            {assignee.possessive} care.
+          </Text>
+        </View>
+
         <View style={styles.questionSection}>
-          <Text style={styles.questionTitle}>Did this appointment happen?</Text>
+          <Text style={styles.questionTitle}>
+            {`Did ${assignee.possessive} appointment happen?`}
+          </Text>
           <Text style={styles.questionCopy}>
             This helps MyDocDay close the visit and organize any next steps.
           </Text>
@@ -370,8 +394,9 @@ export default function AppointmentReviewScreen() {
           <View style={styles.questionSection}>
             <Text style={styles.questionTitle}>When is the new appointment?</Text>
             <Text style={styles.questionCopy}>
-              We will keep this visit in your history and create a new upcoming
-              appointment with the same provider and visit details.
+              We will keep this visit in history and create a new upcoming
+              appointment for {assignee.name} with the same provider and visit
+              details.
             </Text>
             <View style={styles.replacementFields}>
               <View style={styles.replacementField}>
@@ -478,6 +503,11 @@ export default function AppointmentReviewScreen() {
                     </HapticButton>
                   ) : null}
                 </View>
+                <AppointmentReviewAssignee
+                  careMemberId={review.careMemberId}
+                  careMemberName={review.careMemberName}
+                  ownerName={user?.firstName}
+                />
 
                 <View style={styles.fieldStack}>
                   <Text style={styles.label}>What needs to happen? *</Text>
@@ -549,7 +579,7 @@ export default function AppointmentReviewScreen() {
               ? "Saving Follow-Up..."
               : outcome === "rescheduled"
                 ? "Create Appointment & Finish"
-                : "Complete Follow-Up"}
+                : `Complete ${assignee.possessive} Follow-Up`}
           </Text>
         </HapticButton>
       </ScrollView>
@@ -636,6 +666,20 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,
+  },
+  assigneeContext: {
+    backgroundColor: "#eef9f8",
+    borderColor: "rgba(28, 184, 178, 0.28)",
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 9,
+    padding: 14,
+  },
+  assigneeContextText: {
+    color: "#415468",
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
   },
   questionSection: {
     backgroundColor: "#ffffff",

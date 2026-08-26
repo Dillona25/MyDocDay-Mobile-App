@@ -24,7 +24,8 @@ post-visit Health Actions.
    npx expo start
    ```
 
-After changing `.env`, restart Metro with `npx expo start --clear`.
+After changing branches, adding routes, or changing `.env`, stop the existing
+Metro process and restart it with `npx expo start --clear`.
 
 ## Useful commands
 
