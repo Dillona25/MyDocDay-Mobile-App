@@ -1,5 +1,7 @@
 import { formatProviderLocation } from "@/api/providers/provider-location";
 import { useProviders } from "@/hooks/useProviders";
+import { useCareMembers } from "@/hooks/useCareMembers";
+import { useAuth } from "@/store/auth/AuthContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { Appointment } from "@/types/appointment";
@@ -10,6 +12,7 @@ import { HapticButton } from "../common/HapticButton";
 
 type AppointmentCardProps = {
   appointment: Appointment;
+  needsFollowUp?: boolean;
   onDelete?: () => void;
   returnTo?: string;
   variant?: "compact" | "full";
@@ -44,11 +47,14 @@ function formatAppointmentTime(startTime: string): string {
 
 export function AppointmentCard({
   appointment,
+  needsFollowUp = false,
   onDelete,
   returnTo,
   variant = "full",
 }: AppointmentCardProps) {
   const { providers } = useProviders();
+  const { careMembers } = useCareMembers();
+  const { user } = useAuth();
   const linkedProvider = providers.find(
     (provider) => provider.id === appointment.providerId,
   );
@@ -57,6 +63,11 @@ export function AppointmentCard({
     (linkedProvider ? formatProviderLocation(linkedProvider) : null);
   const appointmentTypeLabel =
     appointment.appointmentType === "telehealth" ? "Telehealth" : "In Person";
+  const assignedCareMember =
+    appointment.careMember ??
+    careMembers.find((member) => member.id === appointment.careMemberId);
+  const careMemberName =
+    assignedCareMember?.firstName || user?.firstName || "Account owner";
   const providerLabel =
     appointment.providerType === "clinic" ? "Clinic" : "Provider";
   const appointmentTypeIcon =
@@ -108,11 +119,12 @@ export function AppointmentCard({
             </Text>
           </View>
 
-          <Text numberOfLines={1} style={styles.compactMeta}>
-            {[appointmentTypeLabel, appointment.doctorName]
-              .filter(Boolean)
-              .join(" • ")}
-          </Text>
+          <View style={styles.compactMetaRow}>
+            <Text ellipsizeMode="tail" numberOfLines={1} style={styles.compactMeta}>
+              {appointment.doctorName ?? providerLabel}
+            </Text>
+            <FamilyAssignee name={careMemberName} />
+          </View>
         </View>
 
       </HapticButton>
@@ -130,18 +142,21 @@ export function AppointmentCard({
       ]}
     >
       <View style={styles.header}>
-        <Text style={styles.widgetLabel}>Appointment</Text>
-        {onDelete ? (
-          <Pressable
-            accessibilityLabel={`Delete ${appointment.title}`}
-            onPress={(event) => {
-              event.stopPropagation();
-              onDelete();
-            }}
-          >
-            <Text style={styles.deleteText}>Delete</Text>
-          </Pressable>
-        ) : null}
+        <Text numberOfLines={1} style={styles.widgetLabel}>Appointment</Text>
+        <View style={styles.headerActions}>
+          <FamilyAssignee name={careMemberName} />
+          {onDelete ? (
+            <Pressable
+              accessibilityLabel={`Delete ${appointment.title}`}
+              onPress={(event) => {
+                event.stopPropagation();
+                onDelete();
+              }}
+            >
+              <Text style={styles.deleteText}>Delete</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <Text numberOfLines={1} style={styles.title}>
@@ -190,7 +205,45 @@ export function AppointmentCard({
           </Text>
         </View>
       ) : null}
+
+      {needsFollowUp ? (
+        <Pressable
+          accessibilityLabel={`Follow up on ${appointment.title}`}
+          accessibilityRole="button"
+          onPress={(event) => {
+            event.stopPropagation();
+            router.push(`/appointments/reviews/${appointment.id}` as Href);
+          }}
+          style={({ pressed }) => [
+            styles.followUpCallout,
+            pressed ? styles.followUpCalloutPressed : null,
+          ]}
+        >
+          <Text style={styles.followUpEyebrow}>Follow-up needed</Text>
+          <View style={styles.followUpActionRow}>
+            <Text style={styles.followUpText}>
+              Add any action items from this recent visit.
+            </Text>
+            <Text aria-hidden style={styles.followUpArrow}>→</Text>
+          </View>
+        </Pressable>
+      ) : null}
     </HapticButton>
+  );
+}
+
+function FamilyAssignee({ name }: { name: string }) {
+  return (
+    <View accessibilityLabel={`For ${name}`} accessible style={styles.assignee}>
+      <Image
+        contentFit="contain"
+        source={require("../../assets/people-roof-solid-full.svg")}
+        style={styles.assigneeIcon}
+      />
+      <Text numberOfLines={1} style={styles.assigneeText}>
+        For {name}
+      </Text>
+    </View>
   );
 }
 
@@ -263,21 +316,58 @@ const styles = StyleSheet.create({
   },
   compactMeta: {
     color: "#536173",
+    flex: 1,
     fontFamily: fonts.body,
     fontSize: 13,
+  },
+  compactMetaRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 7,
     marginTop: 3,
+    minWidth: 0,
   },
   header: {
     alignItems: "center",
     flexDirection: "row",
     justifyContent: "space-between",
   },
+  headerActions: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexShrink: 0,
+    gap: 10,
+  },
   widgetLabel: {
     color: colors.secondary,
+    flex: 1,
     fontFamily: fonts.body,
     fontSize: 12,
     fontWeight: fontWeights.semibold,
+    marginRight: 8,
     textTransform: "uppercase",
+  },
+  assignee: {
+    alignItems: "center",
+    backgroundColor: "rgba(28, 184, 178, 0.1)",
+    borderRadius: 5,
+    flexDirection: "row",
+    gap: 4,
+    maxWidth: 100,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  assigneeIcon: {
+    height: 10,
+    tintColor: "#39716f",
+    width: 11,
+  },
+  assigneeText: {
+    color: "#39716f",
+    flexShrink: 1,
+    fontFamily: fonts.body,
+    fontSize: 10,
+    fontWeight: fontWeights.bold,
   },
   deleteText: {
     color: "#94a3b8",
@@ -357,5 +447,43 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: 4,
+  },
+  followUpCallout: {
+    backgroundColor: "#fff8e7",
+    borderColor: "#e2b84b",
+    borderRadius: 7,
+    borderWidth: 1,
+    marginTop: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  followUpEyebrow: {
+    color: "#94620b",
+    fontFamily: fonts.body,
+    fontSize: 11,
+    fontWeight: fontWeights.bold,
+    textTransform: "uppercase",
+  },
+  followUpActionRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  followUpText: {
+    color: "#67511f",
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  followUpArrow: {
+    color: "#94620b",
+    fontFamily: fonts.body,
+    fontSize: 18,
+    fontWeight: fontWeights.semibold,
+  },
+  followUpCalloutPressed: {
+    opacity: 0.78,
   },
 });

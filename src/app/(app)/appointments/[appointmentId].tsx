@@ -1,11 +1,15 @@
 import { addAppointmentToCalendar } from "@/api/appointments/calendar";
 import { openLocationInMaps } from "@/api/appointments/maps";
 import { formatProviderLocation } from "@/api/providers/provider-location";
+import { DeleteAppointmentModal } from "@/components/appointments/delete-appointment-modal";
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { useAppointments } from "@/hooks/useAppointments";
+import { useDeleteAppointment } from "@/hooks/useDeleteAppointment";
+import { useCareMembers } from "@/hooks/useCareMembers";
 import { useProviders } from "@/hooks/useProviders";
 import { useToast } from "@/store/ToastContext";
+import { useAuth } from "@/store/auth/AuthContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { Appointment } from "@/types/appointment";
@@ -60,19 +64,56 @@ function formatAppointmentTime(startTime: string) {
   });
 }
 
+function formatRecurrence(appointment: Appointment) {
+  if (appointment.recurrenceStatus === "not_recurring") {
+    return "This care does not repeat";
+  }
+  if (appointment.recurrenceStatus === "unsure" || !appointment.recurrence) {
+    return "Not sure yet";
+  }
+
+  const { intervalValue, intervalUnit } = appointment.recurrence;
+  const unit = intervalValue === 1 ? intervalUnit.slice(0, -1) : intervalUnit;
+  return `Every ${intervalValue} ${unit}`;
+}
+
+function formatReminderLead(days: number | null) {
+  if (days === null) return "No scheduling lead time saved";
+  if (days === 14) return "2 weeks before";
+  if (days === 30) return "1 month before";
+  if (days === 60) return "2 months before";
+  return `${days} days before`;
+}
+
 export default function AppointmentDetailsScreen() {
   const { appointmentId, returnTo } = useLocalSearchParams<{
     appointmentId: string;
     returnTo?: string;
   }>();
   const numericAppointmentId = Number(appointmentId);
+  const appointmentReturnHref =
+    returnTo?.startsWith("/family/")
+      ? (returnTo as Href)
+      : returnTo === "/dashboard"
+        ? ("/dashboard" as Href)
+        : ("/appointments" as Href);
   const { appointments, aptError, isLoadingApt } = useAppointments();
+  const { token } = useAuth();
+  const { careMembers } = useCareMembers();
   const { providers } = useProviders();
+  const { user } = useAuth();
   const { showToast } = useToast();
+  const deleteAppointmentMutation = useDeleteAppointment();
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [isOpeningCalendar, setIsOpeningCalendar] = useState(false);
   const appointment = appointments.find(
     (appointmentItem) => appointmentItem.id === numericAppointmentId,
   );
+  const assignedCareMember =
+    appointment?.careMember ??
+    careMembers.find((member) => member.id === appointment?.careMemberId);
+  const assigneeName =
+    assignedCareMember?.firstName || user?.firstName || "Account owner";
   const linkedProvider = providers.find(
     (provider) => provider.id === appointment?.providerId,
   );
@@ -120,6 +161,7 @@ export default function AppointmentDetailsScreen() {
   const providerLabel =
     appointment.providerType === "clinic" ? "Clinic" : "Provider";
   const isPast = getAppointmentDateTime(appointment) < new Date();
+  const appointmentTitle = appointment.title;
 
   async function handleOpenInMaps() {
     if (!location) {
@@ -154,13 +196,42 @@ export default function AppointmentDetailsScreen() {
     }
   }
 
+  async function handleDeleteAppointment() {
+    if (!token) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast("Your session has expired. Please sign in again.", "error");
+      return;
+    }
+
+    try {
+      await deleteAppointmentMutation.mutateAsync([
+        numericAppointmentId,
+        token,
+      ]);
+      setDeleteModalVisible(false);
+      await Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Success,
+      );
+      showToast(`${appointmentTitle} deleted successfully`, "success");
+      router.replace("/appointments" as Href);
+    } catch (deleteError) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Unable to delete appointment",
+        "error",
+      );
+    }
+  }
+
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.backNavigation}>
           <BackButton
-            href={returnTo === "/dashboard" ? "/dashboard" : "/appointments"}
-            navigationMode={returnTo === "/dashboard" ? "navigate" : "dismiss"}
+            href={appointmentReturnHref}
+            navigationMode={returnTo ? "navigate" : "dismiss"}
           />
         </View>
         <View style={styles.identitySection}>
@@ -178,6 +249,14 @@ export default function AppointmentDetailsScreen() {
           </Text>
           <Text style={styles.title}>{appointment.title}</Text>
           <Text style={styles.type}>{appointmentTypeLabel}</Text>
+          <View style={styles.assigneeChip}>
+            <Image
+              contentFit="contain"
+              source={require("../../../assets/people-roof-solid-full.svg")}
+              style={styles.assigneeIcon}
+            />
+            <Text style={styles.assigneeText}>For {assigneeName}</Text>
+          </View>
         </View>
 
         <View style={styles.actionRow}>
@@ -224,6 +303,7 @@ export default function AppointmentDetailsScreen() {
           <Text style={styles.sectionTitle}>Appointment information</Text>
 
           <View style={styles.detailList}>
+            <DetailRow label="For" value={assigneeName} />
             <DetailRow
               label="Date"
               value={formatAppointmentDate(appointment.date)}
@@ -237,9 +317,40 @@ export default function AppointmentDetailsScreen() {
               <DetailRow label={providerLabel} value={appointment.doctorName} />
             ) : null}
             {location ? <DetailRow label="Location" value={location} /> : null}
+            <DetailRow label="Ongoing care" value={formatRecurrence(appointment)} />
+            {appointment.recurrence ? (
+              <DetailRow
+                label="Schedule reminder"
+                value={formatReminderLead(
+                  appointment.recurrence.reminderLeadDays,
+                )}
+              />
+            ) : null}
           </View>
         </View>
+
+        <View style={styles.dangerSection}>
+            <Text style={styles.dangerTitle}>Delete Appointment</Text>
+            <Text style={styles.dangerText}>
+              Permanently remove this appointment and any attached visit
+              follow-up from your care schedule.
+            </Text>
+            <HapticButton
+              onPress={() => setDeleteModalVisible(true)}
+              style={styles.deleteButton}
+            >
+              <Text style={styles.deleteButtonText}>Delete Appointment</Text>
+            </HapticButton>
+        </View>
       </ScrollView>
+
+      <DeleteAppointmentModal
+        appointmentTitle={appointmentTitle}
+        isDeleting={deleteAppointmentMutation.isPending}
+        onClose={() => setDeleteModalVisible(false)}
+        onConfirm={handleDeleteAppointment}
+        visible={deleteModalVisible}
+      />
     </SafeAreaView>
   );
 }
@@ -309,6 +420,27 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 15,
     marginTop: 4,
+  },
+  assigneeChip: {
+    alignItems: "center",
+    backgroundColor: "rgba(28, 184, 178, 0.1)",
+    borderRadius: 6,
+    flexDirection: "row",
+    gap: 6,
+    marginTop: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
+  assigneeIcon: {
+    height: 12,
+    tintColor: "#39716f",
+    width: 13,
+  },
+  assigneeText: {
+    color: "#39716f",
+    fontFamily: fonts.body,
+    fontSize: 11,
+    fontWeight: fontWeights.bold,
   },
   actionRow: {
     alignItems: "center",
@@ -415,6 +547,42 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,
+  },
+  dangerSection: {
+    borderTopColor: "rgba(210, 71, 71, 0.22)",
+    borderTopWidth: 1,
+    gap: 8,
+    marginHorizontal: 24,
+    marginTop: 28,
+    paddingTop: 22,
+  },
+  dangerTitle: {
+    color: "#d24747",
+    fontFamily: fonts.heading,
+    fontSize: 17,
+    fontWeight: fontWeights.semibold,
+  },
+  dangerText: {
+    color: "#536173",
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  deleteButton: {
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    borderColor: "#d24747",
+    borderRadius: 8,
+    borderWidth: 1,
+    justifyContent: "center",
+    marginTop: 6,
+    minHeight: 48,
+  },
+  deleteButtonText: {
+    color: "#d24747",
+    fontFamily: fonts.body,
+    fontSize: 14,
+    fontWeight: fontWeights.semibold,
   },
   centeredState: {
     alignItems: "center",
