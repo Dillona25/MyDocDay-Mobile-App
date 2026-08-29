@@ -13,6 +13,7 @@ import { useAuth } from "@/store/auth/AuthContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { Appointment } from "@/types/appointment";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams, type Href } from "expo-router";
@@ -142,7 +143,7 @@ export default function AppointmentDetailsScreen() {
               "This appointment could not be found in your schedule."}
           </Text>
           <HapticButton
-            onPress={() => router.replace("/appointments")}
+            onPress={() => router.dismissTo("/appointments")}
             style={styles.returnButton}
           >
             <Text style={styles.returnButtonText}>Return to appointments</Text>
@@ -213,7 +214,8 @@ export default function AppointmentDetailsScreen() {
         Haptics.NotificationFeedbackType.Success,
       );
       showToast(`${appointmentTitle} deleted successfully`, "success");
-      router.replace("/appointments" as Href);
+      await waitForToastPresentation();
+      router.dismissTo("/appointments" as Href);
     } catch (deleteError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

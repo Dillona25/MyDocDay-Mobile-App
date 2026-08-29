@@ -10,6 +10,7 @@ import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { ProviderFormData } from "@/types/provider-form";
 import type { CreateProviderInput } from "@/types/provider";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import * as Haptics from "expo-haptics";
 import { router, type Href, useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
@@ -82,7 +83,7 @@ export default function EditProviderScreen() {
             {error || "This provider could not be found in your care team."}
           </Text>
           <HapticButton
-            onPress={() => router.replace("/providers" as Href)}
+            onPress={() => router.dismissTo("/providers" as Href)}
             style={styles.returnButton}
           >
             <Text style={styles.returnButtonText}>Return to providers</Text>
@@ -124,7 +125,8 @@ export default function EditProviderScreen() {
         Haptics.NotificationFeedbackType.Success,
       );
       showToast(`${updatedDisplayName} updated successfully`, "success");
-      router.replace(`/providers/${numericProviderId}` as Href);
+      await waitForToastPresentation();
+      router.dismissTo(`/providers/${numericProviderId}` as Href);
     } catch (updateError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

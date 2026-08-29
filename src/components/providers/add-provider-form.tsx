@@ -29,6 +29,7 @@ import {
 } from "@/theme/forms";
 import type { ProviderFormData } from "@/types/provider-form";
 import type { CreateProviderInput } from "@/types/provider";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import { Picker } from "@react-native-picker/picker";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
@@ -190,6 +191,7 @@ export default function AddProviderForm({
       showToast("Provider added successfully", "success");
       reset(getScopedProviderInitialData(scope));
       setDraftState("");
+      await waitForToastPresentation();
       onCreateSuccess?.();
     } catch (error) {
       console.log(error);

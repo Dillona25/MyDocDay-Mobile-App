@@ -3,7 +3,6 @@ import { AppointmentWidget } from "@/components/appointments/appointment-widget"
 import { HapticButton } from "@/components/common/HapticButton";
 import { ReorderableDashboardWidget } from "@/components/dashboard/reorderable-dashboard-widget";
 import { UserBar } from "@/components/dashboard/user-bar";
-import { CareScopeSelector } from "@/components/family/care-scope-selector";
 import { FamilyWidget } from "@/components/family/family-widget";
 import { MedicationWidget } from "@/components/medications/medication-widget";
 import { ProviderWidget } from "@/components/providers/provider-widget";
@@ -21,6 +20,7 @@ import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { Provider, ProviderType } from "@/types/provider";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import * as Haptics from "expo-haptics";
 import { router, type Href, useLocalSearchParams } from "expo-router";
 import {
@@ -314,9 +314,10 @@ export default function DashboardScreen() {
     try {
       await persistOrder(draftOrderRef.current);
       setIsArranging(false);
-      router.replace("/dashboard" as Href);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast("Dashboard order saved", "success");
+      await waitForToastPresentation();
+      router.replace("/dashboard" as Href);
     } catch {
       showToast("Unable to save the dashboard order.", "error");
     }
@@ -373,8 +374,6 @@ export default function DashboardScreen() {
 
         <View style={styles.widgetContent}>
           <AppointmentReviewBanner />
-          <CareScopeSelector />
-
           <View style={styles.widgetList}>
             {draftOrder.map((id) => {
               const widget = renderWidget(id);

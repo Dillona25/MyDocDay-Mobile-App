@@ -25,6 +25,7 @@ import {
 } from "@/theme/forms";
 import type { CareTaskFormData } from "@/types/care-task-form";
 import type { CareTask } from "@/types/care-task";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
 import * as Haptics from "expo-haptics";
@@ -288,8 +289,9 @@ export default function AddCareTaskForm({
           : "Health reminder added successfully",
         "success",
       );
+      await waitForToastPresentation();
       if (task) {
-        router.replace({
+        router.dismissTo({
           pathname: "/reminders/[taskId]",
           params: { taskId: task.id },
         });

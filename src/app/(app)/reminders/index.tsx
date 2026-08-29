@@ -1,5 +1,4 @@
 import { CareTaskCard } from "@/components/reminders/care-task-card";
-import { CareScopeSelector } from "@/components/family/care-scope-selector";
 import {
   formatTaskTime,
   getDaysUntilDue,
@@ -102,8 +101,6 @@ export default function RemindersScreen() {
             Keep every upcoming health reminder visible in one place.
           </Text>
         </View>
-
-        <CareScopeSelector />
 
         <View style={styles.taskSection}>
           <View style={styles.taskList}>

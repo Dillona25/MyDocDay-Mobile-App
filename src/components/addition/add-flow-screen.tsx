@@ -21,7 +21,7 @@ export function AddFlowScreen({
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.content}>
-        <BackButton href={"/addition" as Href} navigationMode="navigate" />
+        <BackButton href={"/addition" as Href} navigationMode="dismiss" />
 
         <View style={styles.header}>
           <Text style={styles.eyebrow}>{eyebrow}</Text>

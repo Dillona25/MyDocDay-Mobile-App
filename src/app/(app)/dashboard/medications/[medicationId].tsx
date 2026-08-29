@@ -12,6 +12,7 @@ import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { MedicationStatus } from "@/types/medication";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { router, type Href, useLocalSearchParams } from "expo-router";
@@ -108,7 +109,8 @@ export default function MedicationDetailsScreen() {
       setDeleteModalVisible(false);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(`${medication.name} deleted`, "success");
-      router.replace("/dashboard/medications" as Href);
+      await waitForToastPresentation();
+      router.dismissTo("/dashboard/medications" as Href);
     } catch (deleteError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

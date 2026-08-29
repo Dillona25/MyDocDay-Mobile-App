@@ -21,8 +21,12 @@ import {
   View,
 } from "react-native";
 
-// Keeps the same compact selector behavior across every primary app screen.
-export function CareScopeSelector() {
+// Provides the single app-wide family filter from Settings.
+export function CareScopeSelector({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const { token, user } = useAuth();
   const { careMembers, label, scope, setScope } = useCareScope();
   const [isOpen, setIsOpen] = useState(false);
@@ -39,7 +43,7 @@ export function CareScopeSelector() {
         accessibilityLabel={`Viewing care for ${label}`}
         accessibilityRole="button"
         onPress={() => setIsOpen(true)}
-        style={styles.trigger}
+        style={[styles.trigger, embedded ? styles.triggerEmbedded : null]}
       >
         <View style={styles.triggerCopy}>
           <Text style={styles.triggerEyebrow}>Viewing care for</Text>
@@ -70,7 +74,9 @@ export function CareScopeSelector() {
             <View style={styles.modalHeader}>
               <View style={styles.modalHeadingCopy}>
                 <Text style={styles.modalEyebrow}>Family view</Text>
-                <Text style={styles.modalTitle}>Whose care do you want to see?</Text>
+                <Text style={styles.modalTitle}>
+                  Whose care do you want to see?
+                </Text>
               </View>
               <HapticButton
                 accessibilityLabel="Close family filter"
@@ -198,6 +204,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     paddingVertical: 10,
   },
+  triggerEmbedded: { borderRadius: 0, borderWidth: 0 },
   triggerCopy: { flex: 1, minWidth: 0 },
   triggerEyebrow: {
     color: "#7b8798",

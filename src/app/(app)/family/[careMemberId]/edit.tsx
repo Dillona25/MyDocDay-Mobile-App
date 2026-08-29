@@ -15,6 +15,7 @@ import { useToast } from "@/store/ToastContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { CareMemberFormSubmission } from "@/types/care-member";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import * as Haptics from "expo-haptics";
 import { router, type Href, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -51,7 +52,10 @@ export default function EditFamilyMemberScreen() {
         <View style={styles.centeredState}>
           <Text style={styles.stateTitle}>Family member not available</Text>
           <Text style={styles.stateText}>{error || "This person could not be found."}</Text>
-          <HapticButton onPress={() => router.replace("/family" as Href)} style={styles.returnButton}>
+          <HapticButton
+            onPress={() => router.dismissTo("/family" as Href)}
+            style={styles.returnButton}
+          >
             <Text style={styles.returnButtonText}>Return to family</Text>
           </HapticButton>
         </View>
@@ -89,7 +93,8 @@ export default function EditFamilyMemberScreen() {
       await refreshCareMembers();
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(`${result.careMember.firstName} updated successfully`, "success");
-      router.replace(`/family/${numericCareMemberId}` as Href);
+      await waitForToastPresentation();
+      router.dismissTo(`/family/${numericCareMemberId}` as Href);
     } catch (updateError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(
@@ -112,7 +117,8 @@ export default function EditFamilyMemberScreen() {
       setRemoveModalVisible(false);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(`${careMemberFirstName} removed from your family`, "success");
-      router.replace("/family" as Href);
+      await waitForToastPresentation();
+      router.dismissTo("/family" as Href);
     } catch (removeError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

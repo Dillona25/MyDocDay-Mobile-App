@@ -11,6 +11,7 @@ import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { Appointment } from "@/types/appointment";
 import type { ProviderVisitSchedule } from "@/types/provider";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { router, type Href, useLocalSearchParams } from "expo-router";
@@ -218,7 +219,8 @@ export default function ProviderDetailsScreen() {
         Haptics.NotificationFeedbackType.Success,
       );
       showToast(`${displayName} deleted successfully`, "success");
-      router.replace("/providers" as Href);
+      await waitForToastPresentation();
+      router.dismissTo("/providers" as Href);
     } catch (deleteError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

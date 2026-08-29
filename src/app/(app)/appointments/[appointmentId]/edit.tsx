@@ -9,6 +9,7 @@ import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { AppointmentFormData } from "@/types/appointment-form";
 import type { AppointmentRecurrence } from "@/types/appointment";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import * as Haptics from "expo-haptics";
 import { router, type Href, useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
@@ -112,7 +113,7 @@ export default function EditAppointmentScreen() {
             {aptError || "This appointment could not be found in your schedule."}
           </Text>
           <HapticButton
-            onPress={() => router.replace("/appointments" as Href)}
+            onPress={() => router.dismissTo("/appointments" as Href)}
             style={styles.returnButton}
           >
             <Text style={styles.returnButtonText}>Return to appointments</Text>
@@ -178,7 +179,8 @@ export default function EditAppointmentScreen() {
         Haptics.NotificationFeedbackType.Success,
       );
       showToast(`${result.appointment.title} updated successfully`, "success");
-      router.replace(`/appointments/${numericAppointmentId}` as Href);
+      await waitForToastPresentation();
+      router.dismissTo(`/appointments/${numericAppointmentId}` as Href);
     } catch (updateError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

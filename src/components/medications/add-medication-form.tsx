@@ -22,6 +22,7 @@ import type {
   MedicationUiModel,
   MedicationWeekday,
 } from "@/types/medication";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import { Picker } from "@react-native-picker/picker";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -398,7 +399,8 @@ export function AddMedicationForm({
       const result = await createMedicationMutation.mutateAsync([data, token]);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(`${result.medication.name} added`, "success");
-      router.replace("/dashboard/medications");
+      await waitForToastPresentation();
+      router.navigate("/dashboard/medications");
     } catch (error) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

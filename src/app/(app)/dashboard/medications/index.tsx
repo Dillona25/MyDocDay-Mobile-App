@@ -1,6 +1,5 @@
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
-import { CareScopeSelector } from "@/components/family/care-scope-selector";
 import { MedicationCard } from "@/components/medications/medication-card";
 import { useMedications } from "@/hooks/useMedications";
 import { useAuth } from "@/store/auth/AuthContext";
@@ -75,8 +74,6 @@ export default function MedicationsScreen() {
             <Text style={styles.addButtonText}>+</Text>
           </HapticButton>
         </View>
-
-        <CareScopeSelector />
 
         <View accessibilityRole="radiogroup" style={styles.filterRow}>
           {statusFilters.map((filter) => {

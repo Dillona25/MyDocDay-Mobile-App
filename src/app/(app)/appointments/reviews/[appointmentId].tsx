@@ -16,6 +16,7 @@ import type {
   AppointmentReviewActionInput,
   AppointmentReviewOutcome,
 } from "@/types/appointment-review";
+import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import DateTimePicker, {
   DateTimePickerAndroid,
   type DateTimePickerEvent,
@@ -282,11 +283,14 @@ export default function AppointmentReviewScreen() {
           : "Visit follow-up completed",
         "success",
       );
-      router.replace(
-        result.review.replacementAppointmentId
-          ? (`/appointments/${result.review.replacementAppointmentId}` as Href)
-          : ("/appointments/reviews" as Href),
-      );
+      await waitForToastPresentation();
+      if (result.review.replacementAppointmentId) {
+        router.replace(
+          `/appointments/${result.review.replacementAppointmentId}` as Href,
+        );
+      } else {
+        router.dismissTo("/appointments/reviews" as Href);
+      }
     } catch (submitError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(
@@ -318,7 +322,7 @@ export default function AppointmentReviewScreen() {
             {error || "This visit may have already been completed."}
           </Text>
           <HapticButton
-            onPress={() => router.replace("/appointments/reviews" as Href)}
+            onPress={() => router.dismissTo("/appointments/reviews" as Href)}
             style={styles.returnButton}
           >
             <Text style={styles.returnButtonText}>Return to recent visits</Text>
@@ -336,7 +340,7 @@ export default function AppointmentReviewScreen() {
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
       >
-        <BackButton href="/appointments/reviews" navigationMode="navigate" />
+        <BackButton href="/appointments/reviews" navigationMode="dismiss" />
 
         <View style={styles.header}>
           <Text style={styles.eyebrow}>Visit follow-up</Text>
