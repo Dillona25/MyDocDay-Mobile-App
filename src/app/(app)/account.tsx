@@ -48,6 +48,12 @@ const supportItems: AccountItem[] = [
     href: "https://www.mydocday.com/legal/privacy",
   },
   {
+    label: "Consumer Health Data",
+    description: "Health-data disclosures and privacy rights",
+    external: true,
+    href: "https://www.mydocday.com/legal/consumer-health-data",
+  },
+  {
     label: "Terms of Use",
     description: "Terms for using MyDocDay",
     external: true,
@@ -61,7 +67,8 @@ const supportItems: AccountItem[] = [
   },
   {
     label: "Contact",
-    description: "Get help or share feedback",
+    description: "Support, feedback, and account deletion",
+    route: "/contact" as Href,
   },
 ];
 
@@ -119,7 +126,7 @@ export default function AccountScreen() {
         </View>
 
         <AccountSection items={accountItems} title="Profile & app" />
-          <AccountSection items={supportItems} title="Legal & support" />
+        <AccountSection items={supportItems} title="Legal & support" />
 
         <HapticButton
           accessibilityRole="button"
