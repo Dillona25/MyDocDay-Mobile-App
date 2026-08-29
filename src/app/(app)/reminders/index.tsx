@@ -1,9 +1,13 @@
 import { CareTaskCard } from "@/components/reminders/care-task-card";
 import {
+  getCareTaskDisplayItems,
+  type CareTaskDisplayItem,
+} from "@/components/reminders/care-task-grouping";
+import { FamilyCareTaskCard } from "@/components/reminders/family-care-task-card";
+import {
   formatTaskTime,
   getDaysUntilDue,
   getDuePresentation,
-  getTaskSortValue,
 } from "@/components/reminders/reminder-display";
 import { useCareTasks } from "@/hooks/useCareTasks";
 import { useUpdateCareTask } from "@/hooks/useUpdateCareTask";
@@ -27,30 +31,31 @@ import {
 export default function RemindersScreen() {
   const { token, user } = useAuth();
   const { showToast } = useToast();
-  const { matchesCareMember } = useCareScope();
+  const { matchesCareMember, scope } = useCareScope();
   const { error, isLoading, tasks } = useCareTasks();
   const updateTaskMutation = useUpdateCareTask();
-  const openTasks = tasks
-    .filter(
-      (task) =>
-        task.status === "pending" && matchesCareMember(task.careMemberId),
-    )
-    .sort((first, second) =>
-      getTaskSortValue(first).localeCompare(getTaskSortValue(second)),
-    );
+  const scopedTasks = tasks.filter((task) =>
+    matchesCareMember(task.careMemberId),
+  );
+  const taskItems = getCareTaskDisplayItems(
+    scopedTasks,
+    scope.type === "all",
+  );
   const taskGroups = [
     {
       key: "due-soon",
       title: "Due Soon",
       description: "Due within the next 7 days",
-      tasks: openTasks.filter((task) => getDaysUntilDue(task.dueDate) <= 7),
+      items: taskItems.filter(
+        (item) => getDaysUntilDue(item.primaryTask.dueDate) <= 7,
+      ),
     },
     {
       key: "coming-up",
       title: "Coming Up",
       description: "Due in 8-59 days",
-      tasks: openTasks.filter((task) => {
-        const daysUntilDue = getDaysUntilDue(task.dueDate);
+      items: taskItems.filter((item) => {
+        const daysUntilDue = getDaysUntilDue(item.primaryTask.dueDate);
 
         return daysUntilDue > 7 && daysUntilDue < 60;
       }),
@@ -59,7 +64,9 @@ export default function RemindersScreen() {
       key: "later",
       title: "Due Later",
       description: "Due in 60 days or more",
-      tasks: openTasks.filter((task) => getDaysUntilDue(task.dueDate) >= 60),
+      items: taskItems.filter(
+        (item) => getDaysUntilDue(item.primaryTask.dueDate) >= 60,
+      ),
     },
   ];
 
@@ -72,6 +79,7 @@ export default function RemindersScreen() {
       await updateTaskMutation.mutateAsync([
         {
           taskId: task.id,
+          careMemberId: task.careMemberId ?? undefined,
           providerId: task.providerId ?? undefined,
           title: task.title,
           notes: task.notes ?? undefined,
@@ -113,7 +121,7 @@ export default function RemindersScreen() {
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-            {!isLoading && !error && openTasks.length === 0 ? (
+            {!isLoading && !error && taskItems.length === 0 ? (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyTitle}>No health reminders yet</Text>
                 <Text style={styles.emptyText}>
@@ -124,7 +132,7 @@ export default function RemindersScreen() {
 
             {!isLoading && !error
               ? taskGroups.map((group) =>
-                  group.tasks.length > 0 ? (
+                  group.items.length > 0 ? (
                     <View key={group.key} style={styles.timelineGroup}>
                       <View style={styles.timelineHeader}>
                         <View style={styles.timelineHeadingGroup}>
@@ -136,8 +144,31 @@ export default function RemindersScreen() {
                       </View>
 
                       <View style={styles.groupTaskList}>
-                        {group.tasks.map((task) => {
+                        {group.items.map((item: CareTaskDisplayItem) => {
+                          const task = item.primaryTask;
                           const due = getDuePresentation(task.dueDate);
+
+                          if (item.kind === "family") {
+                            return (
+                              <FamilyCareTaskCard
+                                accountOwnerName={user?.firstName}
+                                completingTaskId={
+                                  updateTaskMutation.isPending
+                                    ? updateTaskMutation.variables?.[0].taskId
+                                    : undefined
+                                }
+                                key={item.key}
+                                onComplete={completeReminder}
+                                onOpenTask={(memberTask) =>
+                                  router.push({
+                                    pathname: "/reminders/[taskId]",
+                                    params: { taskId: memberTask.id },
+                                  })
+                                }
+                                tasks={item.tasks}
+                              />
+                            );
+                          }
 
                           return (
                             <CareTaskCard
@@ -154,7 +185,7 @@ export default function RemindersScreen() {
                                 updateTaskMutation.variables?.[0].taskId ===
                                   task.id
                               }
-                              key={task.id}
+                              key={item.key}
                               notes={task.notes ?? undefined}
                               onComplete={() => completeReminder(task)}
                               onPress={() =>
