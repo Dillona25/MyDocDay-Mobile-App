@@ -1,6 +1,11 @@
 import type { ProviderType } from "./provider";
 
 export type CareTaskStatus = "pending" | "completed";
+export type CareTaskOrigin = "manual" | "mydocday";
+export type CareTaskType =
+  | "manual"
+  | "schedule_provider"
+  | "schedule_recurring_care";
 
 export type CareTask = {
   id: number;
@@ -20,6 +25,9 @@ export type CareTask = {
   dueDate: string;
   dueTime: string | null;
   status: CareTaskStatus;
+  origin: CareTaskOrigin;
+  taskType: CareTaskType;
+  expectedCareDate: string | null;
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;

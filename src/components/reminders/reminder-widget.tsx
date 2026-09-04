@@ -1,9 +1,12 @@
 import { HapticButton } from "@/components/common/HapticButton";
 import {
+  getCareTaskAssigneeName,
+  getCareTaskDisplayItems,
+} from "@/components/reminders/care-task-grouping";
+import {
   formatTaskTime,
   getDaysUntilDue,
   getDuePresentation,
-  getTaskSortValue,
 } from "@/components/reminders/reminder-display";
 import { useCareTasks } from "@/hooks/useCareTasks";
 import { useUpdateCareTask } from "@/hooks/useUpdateCareTask";
@@ -23,21 +26,24 @@ const maximumVisibleReminders = 3;
 export function ReminderWidget() {
   const { token, user } = useAuth();
   const { showToast } = useToast();
-  const { matchesCareMember } = useCareScope();
+  const { matchesCareMember, scope } = useCareScope();
   const { error, isLoading, tasks } = useCareTasks();
   const updateTaskMutation = useUpdateCareTask();
-  const activeReminders = tasks
-    .filter(
-      (task) =>
-        task.status === "pending" && matchesCareMember(task.careMemberId),
-    )
-    .sort((first, second) =>
-      getTaskSortValue(first).localeCompare(getTaskSortValue(second)),
-    );
-  const visibleReminders = activeReminders.slice(0, maximumVisibleReminders);
-  const hiddenReminderCount = activeReminders.length - visibleReminders.length;
-  const dueSoonCount = activeReminders.filter(
-    (task) => getDaysUntilDue(task.dueDate) <= 2,
+  const scopedTasks = tasks.filter((task) =>
+    matchesCareMember(task.careMemberId),
+  );
+  const activeReminderItems = getCareTaskDisplayItems(
+    scopedTasks,
+    scope.type === "all",
+  );
+  const visibleReminders = activeReminderItems.slice(
+    0,
+    maximumVisibleReminders,
+  );
+  const hiddenReminderCount =
+    activeReminderItems.length - visibleReminders.length;
+  const dueSoonCount = activeReminderItems.filter(
+    (item) => getDaysUntilDue(item.primaryTask.dueDate) <= 2,
   ).length;
 
   async function completeReminder(task: CareTask) {
@@ -49,6 +55,7 @@ export function ReminderWidget() {
       await updateTaskMutation.mutateAsync([
         {
           taskId: task.id,
+          careMemberId: task.careMemberId ?? undefined,
           providerId: task.providerId ?? undefined,
           title: task.title,
           notes: task.notes ?? undefined,
@@ -77,7 +84,7 @@ export function ReminderWidget() {
             <Text style={styles.summaryText}>{dueSoonCount} due soon</Text>
             <View style={styles.summaryDivider} />
             <Text style={styles.summaryText}>
-              {activeReminders.length} active
+              {activeReminderItems.length} active
             </Text>
           </View>
         </View>
@@ -93,7 +100,7 @@ export function ReminderWidget() {
 
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-      {!isLoading && !error && activeReminders.length === 0 ? (
+      {!isLoading && !error && activeReminderItems.length === 0 ? (
         <View style={styles.emptyState}>
           <Text style={styles.emptyTitle}>No health reminders yet</Text>
           <Text style={styles.emptyText}>
@@ -104,14 +111,20 @@ export function ReminderWidget() {
 
       {!isLoading && !error && visibleReminders.length > 0 ? (
         <View style={styles.reminderList}>
-          {visibleReminders.map((task) => {
+          {visibleReminders.map((item) => {
+            const task = item.primaryTask;
             const due = getDuePresentation(task.dueDate);
-            const assigneeName =
-              task.careMember?.firstName ||
-              user?.firstName ||
-              "Account owner";
+            const completedCount = item.tasks.filter(
+              (memberTask) => memberTask.status === "completed",
+            ).length;
+            const assigneeNames = item.tasks.map((memberTask) =>
+              getCareTaskAssigneeName(memberTask, user?.firstName),
+            );
             const metadata = [
-              `For ${assigneeName}`,
+              `For ${assigneeNames.join(", ")}`,
+              item.kind === "family"
+                ? `${completedCount} of ${item.tasks.length} complete`
+                : undefined,
               formatTaskTime(task.dueTime),
               task.providerName ?? undefined,
             ]
@@ -120,43 +133,64 @@ export function ReminderWidget() {
 
             return (
               <HapticButton
-                accessibilityLabel={`View ${task.title} reminder`}
+                accessibilityLabel={
+                  item.kind === "family"
+                    ? `View ${task.title} family action for ${item.tasks.length} people`
+                    : `View ${task.title} reminder`
+                }
                 accessibilityRole="button"
-                key={task.id}
-                onPress={() =>
+                key={item.key}
+                onPress={() => {
+                  if (item.kind === "family") {
+                    router.push("/reminders");
+                    return;
+                  }
+
                   router.push({
                     pathname: "/reminders/[taskId]",
                     params: { taskId: task.id },
-                  })
-                }
+                  });
+                }}
                 style={({ pressed }) => [
                   styles.reminderRow,
                   pressed ? styles.reminderRowPressed : null,
                 ]}
               >
-                <HapticButton
-                  accessibilityLabel={`Mark ${task.title} complete`}
-                  accessibilityRole="checkbox"
-                  disabled={
-                    updateTaskMutation.isPending &&
-                    updateTaskMutation.variables?.[0].taskId === task.id
-                  }
-                  onPress={(event) => {
-                    event.stopPropagation();
-                    completeReminder(task);
-                  }}
-                  style={styles.completionButton}
-                >
+                {item.kind === "family" ? (
                   <View
-                    style={[
-                      styles.completionDot,
+                    accessibilityLabel={`${item.tasks.length} people included`}
+                    accessible
+                    style={styles.familyCountBadge}
+                  >
+                    <Text style={styles.familyCountText}>
+                      {item.tasks.length}
+                    </Text>
+                  </View>
+                ) : (
+                  <HapticButton
+                    accessibilityLabel={`Mark ${task.title} complete`}
+                    accessibilityRole="checkbox"
+                    disabled={
                       updateTaskMutation.isPending &&
                       updateTaskMutation.variables?.[0].taskId === task.id
-                        ? styles.completionDotPending
-                        : null,
-                    ]}
-                  />
-                </HapticButton>
+                    }
+                    onPress={(event) => {
+                      event.stopPropagation();
+                      completeReminder(task);
+                    }}
+                    style={styles.completionButton}
+                  >
+                    <View
+                      style={[
+                        styles.completionDot,
+                        updateTaskMutation.isPending &&
+                        updateTaskMutation.variables?.[0].taskId === task.id
+                          ? styles.completionDotPending
+                          : null,
+                      ]}
+                    />
+                  </HapticButton>
+                )}
 
                 <View style={styles.reminderContent}>
                   <Text numberOfLines={1} style={styles.reminderTitle}>
@@ -326,6 +360,22 @@ const styles = StyleSheet.create({
   },
   completionDotPending: {
     backgroundColor: colors.secondary,
+  },
+  familyCountBadge: {
+    alignItems: "center",
+    backgroundColor: "rgba(28, 184, 178, 0.12)",
+    borderColor: "rgba(28, 184, 178, 0.28)",
+    borderRadius: 11,
+    borderWidth: 1,
+    height: 22,
+    justifyContent: "center",
+    width: 22,
+  },
+  familyCountText: {
+    color: "#39716f",
+    fontFamily: fonts.body,
+    fontSize: 10,
+    fontWeight: fontWeights.bold,
   },
   reminderContent: {
     flex: 1,
