@@ -2,12 +2,14 @@ import { medicationModelToInput } from "@/api/medications/medications";
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { DeleteMedicationModal } from "@/components/medications/delete-medication-modal";
+import { MedicationLogEntryCard } from "@/components/medications/medication-log-entry-card";
 import { formatMedicationSchedule } from "@/components/medications/medication-display";
 import { useDeleteMedication } from "@/hooks/useDeleteMedication";
 import { useMedications } from "@/hooks/useMedications";
 import { useUpdateMedication } from "@/hooks/useUpdateMedication";
 import { useToast } from "@/store/ToastContext";
 import { useAuth } from "@/store/auth/AuthContext";
+import { useMedicationLogs } from "@/store/medication-logs/MedicationLogContext";
 import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
@@ -34,6 +36,8 @@ export default function MedicationDetailsScreen() {
   const { error, isLoading, medications } = useMedications();
   const updateMutation = useUpdateMedication();
   const deleteMutation = useDeleteMedication();
+  const { deleteEntriesForMedication, entries: medicationLogEntries } =
+    useMedicationLogs();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const medication = medications.find(
     (item) => item.id === numericMedicationId,
@@ -68,6 +72,14 @@ export default function MedicationDetailsScreen() {
     .filter(Boolean)
     .join(" / ");
   const statusAction = getStatusAction(medication.status);
+  const allLogEntries = medicationLogEntries
+    .filter((entry) => entry.medicationId === medication.id)
+    .sort(
+      (first, second) =>
+        new Date(second.occurredAt).getTime() -
+        new Date(first.occurredAt).getTime(),
+    );
+  const recentLogEntries = allLogEntries.slice(0, 3);
 
   async function updateStatus(status: MedicationStatus) {
     if (!token || !medication || updateMutation.isPending) return;
@@ -106,6 +118,7 @@ export default function MedicationDetailsScreen() {
 
     try {
       await deleteMutation.mutateAsync([medication.id, token]);
+      deleteEntriesForMedication(medication.id);
       setDeleteModalVisible(false);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(`${medication.name} deleted`, "success");
@@ -259,6 +272,74 @@ export default function MedicationDetailsScreen() {
           </View>
         ) : null}
 
+        <View style={styles.logSection}>
+          <View style={styles.logHeader}>
+            <View style={styles.logHeaderCopy}>
+              <Text style={styles.sectionEyebrow}>Medication log</Text>
+              <Text style={styles.logTitle}>Notes over time</Text>
+            </View>
+            {allLogEntries.length > 0 ? (
+              <Text style={styles.logCount}>
+                {allLogEntries.length} {" "}
+                {allLogEntries.length === 1
+                  ? "entry"
+                  : "entries"}
+              </Text>
+            ) : null}
+          </View>
+          <Text style={styles.sectionHelper}>
+            Record an observation, note, or question with the date and time it
+            happened.
+          </Text>
+
+          {recentLogEntries.length > 0 ? (
+            <View style={styles.logList}>
+              {recentLogEntries.map((entry) => (
+                <MedicationLogEntryCard
+                  entry={entry}
+                  key={entry.id}
+                  onEdit={() =>
+                    router.push(
+                      `/dashboard/medications/${medication.id}/logs/${entry.id}/edit?returnTo=detail` as Href,
+                    )
+                  }
+                />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.logEmptyState}>
+              <Text style={styles.logEmptyTitle}>No log entries yet</Text>
+              <Text style={styles.logEmptyText}>
+                Nothing is logged automatically. Add only the information you
+                want to remember.
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.logActions}>
+            <HapticButton
+              onPress={() =>
+                router.push(
+                  `/dashboard/medications/${medication.id}/logs/add?returnTo=detail` as Href,
+                )
+              }
+              style={styles.addLogButton}
+            >
+              <Text style={styles.addLogButtonText}>+ Add Log Entry</Text>
+            </HapticButton>
+            <HapticButton
+              onPress={() =>
+                router.push(
+                  `/dashboard/medications/${medication.id}/logs` as Href,
+                )
+              }
+              style={styles.viewLogButton}
+            >
+              <Text style={styles.viewLogButtonText}>View Log History</Text>
+            </HapticButton>
+          </View>
+        </View>
+
         {medication.status !== "completed" ? (
           <HapticButton
             disabled={updateMutation.isPending}
@@ -281,8 +362,9 @@ export default function MedicationDetailsScreen() {
         <View style={styles.dangerSection}>
           <Text style={styles.dangerTitle}>Delete Medication</Text>
           <Text style={styles.dangerText}>
-            Permanently remove this medication and its attached MyDocDay
-            reminders from your care information.
+            Permanently remove this medication, its log entries, and its
+            attached MyDocDay reminders from your care information. Health
+            Actions created from its log remain available.
           </Text>
           <HapticButton
             onPress={() => setDeleteModalVisible(true)}
@@ -545,6 +627,76 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 21,
+  },
+  logSection: { gap: 11 },
+  logHeader: {
+    alignItems: "flex-end",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  logHeaderCopy: { gap: 3 },
+  logTitle: {
+    color: colors.primary,
+    fontFamily: fonts.heading,
+    fontSize: 19,
+    fontWeight: fontWeights.semibold,
+  },
+  logCount: {
+    color: "#6b788a",
+    fontFamily: fonts.body,
+    fontSize: 11,
+  },
+  logList: { gap: 10 },
+  logEmptyState: {
+    ...borderPrimary,
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    borderRadius: 10,
+    gap: 5,
+    padding: 20,
+  },
+  logEmptyTitle: {
+    color: colors.primary,
+    fontFamily: fonts.heading,
+    fontSize: 16,
+    fontWeight: fontWeights.semibold,
+  },
+  logEmptyText: {
+    color: "#647286",
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+  logActions: { flexDirection: "row", gap: 10 },
+  addLogButton: {
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    borderRadius: 8,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 48,
+  },
+  addLogButtonText: {
+    color: "#ffffff",
+    fontFamily: fonts.body,
+    fontSize: 13,
+    fontWeight: fontWeights.semibold,
+  },
+  viewLogButton: {
+    alignItems: "center",
+    borderColor: "rgba(31, 53, 87, 0.2)",
+    borderRadius: 8,
+    borderWidth: 1,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 48,
+  },
+  viewLogButtonText: {
+    color: colors.primary,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    fontWeight: fontWeights.semibold,
   },
   completeButton: {
     alignItems: "center",
