@@ -144,6 +144,12 @@ export default function AppLayout() {
           href: null,
         }}
       />
+      <Tabs.Screen
+        name="contact"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }
