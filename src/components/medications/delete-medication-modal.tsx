@@ -38,9 +38,11 @@ export function DeleteMedicationModal({
           </View>
           <Text style={styles.title}>Delete {medicationName}?</Text>
           <Text style={styles.description}>
-            This permanently removes the medication information and every
-            MyDocDay reminder attached to it. This action cannot be undone.
-            Deleting this record is not guidance to stop taking a medication.
+            This permanently removes the medication information, its log
+            entries, and every MyDocDay reminder attached to it. This action
+            cannot be undone. Deleting this record is not guidance to stop
+            taking a medication. Health Actions created from log entries remain
+            available in Health Actions.
           </Text>
           <View style={styles.actionRow}>
             <HapticButton
