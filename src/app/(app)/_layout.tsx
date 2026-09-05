@@ -1,22 +1,53 @@
 import { HapticButton } from "@/components/common/HapticButton";
 import { useAuth } from "@/store/auth/AuthContext";
+import { useTabPreferences } from "@/store/settings/TabPreferencesContext";
+import {
+  customizableTabIds,
+  type CustomizableTabId,
+} from "@/store/settings/tab-preferences";
 import { colors } from "@/theme/colors";
-import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { Redirect, router, Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 type TabIconName =
   | "home"
   | "appointments"
   | "addition"
+  | "medications"
   | "providers"
   | "reminders";
 
+const customizableTabOptions: Record<
+  CustomizableTabId,
+  { icon: TabIconName; title: string }
+> = {
+  appointments: {
+    icon: "appointments",
+    title: "Appointments",
+  },
+  medications: {
+    icon: "medications",
+    title: "Medications",
+  },
+  reminders: {
+    icon: "reminders",
+    title: "Health Actions",
+  },
+  providers: {
+    icon: "providers",
+    title: "Providers",
+  },
+};
+
 export default function AppLayout() {
   const { isAuthenticated, isLoading } = useAuth();
+  const {
+    isLoading: areTabPreferencesLoading,
+    selectedTabs,
+  } = useTabPreferences();
 
-  if (isLoading) {
+  if (isLoading || areTabPreferencesLoading) {
     return (
       <View style={styles.loadingScreen}>
         <ActivityIndicator />
@@ -37,83 +68,34 @@ export default function AppLayout() {
         tabBarShowLabel: false,
         tabBarItemStyle: styles.tabBarItem,
         tabBarStyle: styles.tabBar,
-        tabBarButton: (props) => (
-          <HapticButton
-            {...props}
-            onPress={(e) => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              props.onPress?.(e);
-            }}
-          />
-        ),
       }}
     >
       <Tabs.Screen
         name="dashboard"
         options={{
           title: "Home",
+          tabBarButton: (props) => <HapticButton {...props} />,
           tabBarIcon: ({ color, focused }) => (
             <TabIcon color={color} focused={focused} name="home" />
           ),
         }}
       />
-      <Tabs.Screen
-        name="appointments"
-        listeners={{
-          tabPress: (event) => {
-            event.preventDefault();
-            router.navigate("/appointments");
-          },
-        }}
-        options={{
-          popToTopOnBlur: true,
-          title: "Appointments",
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon color={color} focused={focused} name="appointments" />
-          ),
-        }}
-      />
+      {renderCustomizableTab(selectedTabs[0])}
       <Tabs.Screen
         name="addition"
         options={{
           title: "Addition",
+          tabBarButton: (props) => <HapticButton {...props} />,
           tabBarIcon: ({ color, focused }) => (
             <TabIcon elevated color={color} focused={focused} name="addition" />
           ),
         }}
       />
-      <Tabs.Screen
-        name="providers"
-        listeners={{
-          tabPress: (event) => {
-            event.preventDefault();
-            router.navigate("/providers");
-          },
-        }}
-        options={{
-          popToTopOnBlur: true,
-          title: "Providers",
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon color={color} focused={focused} name="providers" />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="reminders"
-        listeners={{
-          tabPress: (event) => {
-            event.preventDefault();
-            router.navigate("/reminders");
-          },
-        }}
-        options={{
-          popToTopOnBlur: true,
-          title: "Reminders",
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon color={color} focused={focused} name="reminders" />
-          ),
-        }}
-      />
+      {renderCustomizableTab(selectedTabs[1])}
+      {renderCustomizableTab(selectedTabs[2])}
+      {customizableTabIds
+        .filter((tabId) => !selectedTabs.includes(tabId))
+        .map((tabId) => renderCustomizableTab(tabId, true))}
       <Tabs.Screen
         name="account"
         options={{
@@ -150,7 +132,35 @@ export default function AppLayout() {
           href: null,
         }}
       />
+      <Tabs.Screen
+        name="customize-navigation"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
+  );
+}
+
+function renderCustomizableTab(tabId: CustomizableTabId, hidden = false) {
+  const option = customizableTabOptions[tabId];
+
+  return (
+    <Tabs.Screen
+      key={tabId}
+      name={tabId}
+      options={{
+        ...(hidden
+          ? { href: null }
+          : { tabBarButton: (props) => <HapticButton {...props} /> }),
+        popToTopOnBlur: true,
+        tabBarAccessibilityLabel: option.title,
+        title: option.title,
+        tabBarIcon: ({ color, focused }) => (
+          <TabIcon color={color} focused={focused} name={option.icon} />
+        ),
+      }}
+    />
   );
 }
 
@@ -191,6 +201,7 @@ const tabIconSources: Record<TabIconName, number> = {
   home: require("../../assets/house-solid-full.svg"),
   appointments: require("../../assets/calendar-solid-full.svg"),
   addition: require("../../assets/circle-plus-solid-full.svg"),
+  medications: require("../../assets/pills-solid-full.svg"),
   providers: require("../../assets/user-doctor-solid-full.svg"),
   reminders: require("../../assets/bell-solid-full.svg"),
 };

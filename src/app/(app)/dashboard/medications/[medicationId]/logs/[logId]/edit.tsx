@@ -31,8 +31,8 @@ export default function EditMedicationLogScreen() {
   const entry = entries.find(
     (item) => item.id === logId && item.medicationId === numericMedicationId,
   );
-  const historyPath = `/dashboard/medications/${numericMedicationId}/logs` as Href;
-  const detailPath = `/dashboard/medications/${numericMedicationId}` as Href;
+  const historyPath = `/medications/${numericMedicationId}/logs` as Href;
+  const detailPath = `/medications/${numericMedicationId}` as Href;
   const destination = returnTo === "detail" ? detailPath : historyPath;
 
   if (isLoading) {
