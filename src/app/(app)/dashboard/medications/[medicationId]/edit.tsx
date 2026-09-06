@@ -51,7 +51,7 @@ export default function EditMedicationScreen() {
           </Text>
           <HapticButton
             onPress={() =>
-              router.dismissTo("/dashboard/medications" as Href)
+              router.dismissTo("/medications" as Href)
             }
             style={styles.returnButton}
           >
@@ -80,7 +80,7 @@ export default function EditMedicationScreen() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(`${result.medication.name} updated`, "success");
       await waitForToastPresentation();
-      router.dismissTo(`/dashboard/medications/${medication.id}` as Href);
+      router.dismissTo(`/medications/${medication.id}` as Href);
     } catch (updateError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(
@@ -96,7 +96,7 @@ export default function EditMedicationScreen() {
     <SafeAreaView style={styles.screen}>
       <View style={styles.content}>
         <BackButton
-          href={`/dashboard/medications/${medication.id}` as Href}
+          href={`/medications/${medication.id}` as Href}
         />
         <View style={styles.header}>
           <Text style={styles.eyebrow}>Medications</Text>

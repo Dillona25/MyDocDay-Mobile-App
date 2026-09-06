@@ -63,7 +63,7 @@ export function MedicationWidget() {
               key={medication.id}
               onPress={() =>
                 router.push(
-                  `/dashboard/medications/${medication.id}` as Href,
+                  `/medications/${medication.id}` as Href,
                 )
               }
               style={styles.row}
@@ -104,7 +104,7 @@ export function MedicationWidget() {
       <HapticButton
         accessibilityLabel="View all medications"
         accessibilityRole="button"
-        onPress={() => router.push("/dashboard/medications")}
+        onPress={() => router.push("/medications")}
         style={styles.footerButton}
       >
         <Text style={styles.footerButtonText}>View all medications</Text>
