@@ -74,7 +74,8 @@ export function MedicationLogForm({
     date.setHours(0, 0, 0, 0);
     return date;
   });
-  const isFuture = occurredAt.getTime() > Date.now() + 60_000;
+  const [validationTime, setValidationTime] = useState(() => Date.now());
+  const isFuture = occurredAt.getTime() > validationTime + 60_000;
   const hasLinkedHealthAction = Boolean(initialCareTaskId);
   const shouldCreateHealthAction =
     entryType === "provider_question" && createHealthAction;
@@ -103,6 +104,7 @@ export function MedicationLogForm({
     const next = new Date(occurredAt);
     next.setFullYear(value.getFullYear(), value.getMonth(), value.getDate());
     setOccurredAt(next);
+    setValidationTime(Date.now());
     setActivePicker(null);
   }
 
@@ -110,6 +112,7 @@ export function MedicationLogForm({
     const next = new Date(occurredAt);
     next.setHours(value.getHours(), value.getMinutes(), 0, 0);
     setOccurredAt(next);
+    setValidationTime(Date.now());
     setActivePicker(null);
   }
 

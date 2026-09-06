@@ -4,7 +4,12 @@ import { colors } from "@/theme/colors";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { Redirect, router, Tabs } from "expo-router";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  View,
+  type ColorValue,
+} from "react-native";
 
 type TabIconName =
   | "home"
@@ -160,7 +165,7 @@ function TabIcon({
   name,
   elevated = false,
 }: {
-  color: string;
+  color: ColorValue;
   focused: boolean;
   name: TabIconName;
   elevated?: boolean;
