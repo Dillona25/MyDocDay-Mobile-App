@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/api/auth/me";
 import type { SignedInUser } from "@/api/auth/sign-in";
+import { clearAllLocalNotificationsForUser } from "@/services/notifications/local-notification-scheduler";
 import {
   deleteSessionToken,
   getSessionToken,
@@ -79,11 +80,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 
   const signOut = useCallback(async () => {
+    const signedOutUserId = user?.id;
     queryClient.clear();
     setToken(null);
     setUser(null);
-    await deleteSessionToken();
-  }, [queryClient]);
+    try {
+      await deleteSessionToken();
+    } finally {
+      if (signedOutUserId) {
+        await clearAllLocalNotificationsForUser(signedOutUserId).catch(
+          () => undefined,
+        );
+      }
+    }
+  }, [queryClient, user?.id]);
 
   const updateUser = useCallback((nextUser: SignedInUser) => {
     setUser(nextUser);
