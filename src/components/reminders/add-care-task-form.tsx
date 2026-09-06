@@ -37,6 +37,7 @@ import {
   type Control,
   type ControllerProps,
   useForm,
+  useWatch,
 } from "react-hook-form";
 import {
   Platform,
@@ -168,13 +169,12 @@ export default function AddCareTaskForm({
     handleSubmit,
     reset,
     setValue,
-    watch,
     formState: { isSubmitting, isValid },
   } = useForm<CareTaskFormData>({
     defaultValues: initialFormData,
     mode: "onChange",
   });
-  const selectedCareMemberId = watch("careMemberId");
+  const selectedCareMemberId = useWatch({ control, name: "careMemberId" });
   const availableProviders = providers.filter((provider) =>
     selectedCareMemberId === "self"
       ? provider.isForAccountOwner

@@ -5,7 +5,7 @@ import { useToast } from "@/store/ToastContext";
 import { useAppLock } from "@/store/app-lock/AppLockContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 
 type PinFlow =
@@ -30,6 +30,18 @@ export default function AppLockSettingsScreen() {
   const [pendingPin, setPendingPin] = useState("");
   const [verifiedPin, setVerifiedPin] = useState("");
   const [error, setError] = useState("");
+
+  const finishFlow = useCallback(
+    (message: string) => {
+      setFlow(null);
+      setPin("");
+      setPendingPin("");
+      setVerifiedPin("");
+      setError("");
+      showToast(message, "success");
+    },
+    [showToast],
+  );
 
   useEffect(() => {
     if (!flow || pin.length !== 5) return;
@@ -120,21 +132,13 @@ export default function AppLockSettingsScreen() {
     changePin,
     disableAppLock,
     enableAppLock,
+    finishFlow,
     flow,
     pendingPin,
     pin,
     verifiedPin,
     verifyPin,
   ]);
-
-  function finishFlow(message: string) {
-    setFlow(null);
-    setPin("");
-    setPendingPin("");
-    setVerifiedPin("");
-    setError("");
-    showToast(message, "success");
-  }
 
   function cancelFlow() {
     setFlow(null);
