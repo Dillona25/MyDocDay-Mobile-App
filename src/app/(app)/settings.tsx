@@ -2,15 +2,23 @@ import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { CareScopeSelector } from "@/components/family/care-scope-selector";
 import { useNotificationPreferences } from "@/hooks/useNotificationPreferences";
+import {
+  cancelAllLocalNotificationsForUser,
+  scheduleDevelopmentTestNotification,
+} from "@/services/notifications/local-notification-scheduler";
+import { notificationPermissionAllowsDelivery } from "@/services/notifications/notification-runtime";
 import { useToast } from "@/store/ToastContext";
 import { useAppLock } from "@/store/app-lock/AppLockContext";
+import { useAuth } from "@/store/auth/AuthContext";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
+import { useNotifications } from "@/store/notifications/NotificationContext";
 import type { NotificationMessagePrivacy } from "@/store/settings/notification-preferences";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import { router, type Href } from "expo-router";
+import { useState } from "react";
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -24,13 +32,23 @@ import {
 export default function SettingsScreen() {
   const { showToast } = useToast();
   const { isEnabled: isAppLockEnabled } = useAppLock();
+  const { user } = useAuth();
   const { careMembers } = useCareScope();
   const {
-    isLoading,
+    isLoading: arePreferencesLoading,
     preferences,
     setMessagePrivacy,
     setNotificationsEnabled,
   } = useNotificationPreferences();
+  const {
+    canDeliverNotifications,
+    isLoading: isPermissionLoading,
+    permissionState,
+    requestPermission,
+  } = useNotifications();
+  const [isUpdatingNotifications, setIsUpdatingNotifications] =
+    useState(false);
+  const [isSchedulingTest, setIsSchedulingTest] = useState(false);
 
   async function updatePrivacy(nextPrivacy: NotificationMessagePrivacy) {
     try {
@@ -42,11 +60,55 @@ export default function SettingsScreen() {
   }
 
   async function updateNotificationsEnabled(enabled: boolean) {
+    setIsUpdatingNotifications(true);
+
     try {
+      if (enabled) {
+        const nextPermissionState = await requestPermission();
+
+        if (!notificationPermissionAllowsDelivery(nextPermissionState)) {
+          if (user) await cancelAllLocalNotificationsForUser(user.id);
+          await setNotificationsEnabled(false);
+          showToast(
+            "Notifications are blocked. Allow them in device settings to continue.",
+            "error",
+          );
+          return;
+        }
+      }
+
+      if (!enabled && user) {
+        await cancelAllLocalNotificationsForUser(user.id);
+      }
       await setNotificationsEnabled(enabled);
-      showToast("Notification preference saved", "success");
+      showToast(
+        enabled ? "Notifications enabled" : "Notifications turned off",
+        "success",
+      );
     } catch {
       showToast("Unable to save the notification preference.", "error");
+    } finally {
+      setIsUpdatingNotifications(false);
+    }
+  }
+
+  async function scheduleTestNotification() {
+    if (!user) return;
+    setIsSchedulingTest(true);
+
+    try {
+      const result = await scheduleDevelopmentTestNotification({
+        messagePrivacy: preferences.messagePrivacy,
+        userId: user.id,
+      });
+      if (result.status !== "scheduled") {
+        throw new Error("The test reminder could not be scheduled.");
+      }
+      showToast("Test reminder scheduled for 10 seconds from now", "success");
+    } catch {
+      showToast("Unable to schedule the test reminder.", "error");
+    } finally {
+      setIsSchedulingTest(false);
     }
   }
 
@@ -110,18 +172,24 @@ export default function SettingsScreen() {
             </View>
             <Switch
               accessibilityLabel="Notifications"
-              disabled={isLoading}
+              disabled={
+                arePreferencesLoading ||
+                isPermissionLoading ||
+                isUpdatingNotifications
+              }
               ios_backgroundColor="#cbd3dd"
               onValueChange={(enabled) =>
                 void updateNotificationsEnabled(enabled)
               }
               thumbColor="#ffffff"
               trackColor={{ false: "#cbd3dd", true: colors.secondary }}
-              value={preferences.notificationsEnabled}
+              value={
+                preferences.notificationsEnabled && canDeliverNotifications
+              }
             />
           </View>
 
-          {isLoading ? (
+          {arePreferencesLoading || isPermissionLoading ? (
             <View style={styles.loadingRow}>
               <ActivityIndicator color={colors.secondary} />
               <Text style={styles.loadingText}>Loading preference...</Text>
@@ -166,16 +234,43 @@ export default function SettingsScreen() {
                   style={styles.caret}
                 />
               </HapticButton>
+              {permissionState === "denied" ? (
+                <Text style={styles.permissionWarning}>
+                  Notification access is blocked on this device. Use Device
+                  settings to allow notifications.
+                </Text>
+              ) : null}
+              {__DEV__ &&
+              preferences.notificationsEnabled &&
+              canDeliverNotifications ? (
+                <HapticButton
+                  accessibilityRole="button"
+                  disabled={isSchedulingTest}
+                  onPress={() => void scheduleTestNotification()}
+                  style={({ pressed }) => [
+                    styles.testButton,
+                    pressed && styles.testButtonPressed,
+                    isSchedulingTest && styles.testButtonDisabled,
+                  ]}
+                >
+                  {isSchedulingTest ? (
+                    <ActivityIndicator color="#ffffff" />
+                  ) : (
+                    <Text style={styles.testButtonText}>
+                      Send test notification in 10 seconds
+                    </Text>
+                  )}
+                </HapticButton>
+              ) : null}
             </>
           )}
         </SettingsSection>
 
         <View style={styles.note}>
-          <Text style={styles.noteTitle}>Notification setup comes later</Text>
+          <Text style={styles.noteTitle}>Notification delivery</Text>
           <Text style={styles.noteText}>
-            These preferences are saved now so they can be applied when MyDocDay
-            notifications are connected. They do not enable notification
-            delivery or change your phone&apos;s permission.
+            Local reminders can be delivered by this device. Server-managed
+            remote notifications will be connected closer to launch.
           </Text>
         </View>
       </ScrollView>
@@ -303,6 +398,32 @@ const styles = StyleSheet.create({
   },
   loadingRow: { alignItems: "center", flexDirection: "row", gap: 10, minHeight: 78, paddingHorizontal: 16 },
   loadingText: { color: "#687588", fontFamily: fonts.body, fontSize: 13 },
+  permissionWarning: {
+    backgroundColor: "#fff8e6",
+    borderTopColor: "rgba(31, 53, 87, 0.08)",
+    borderTopWidth: 1,
+    color: "#745300",
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  testButton: {
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: 16,
+  },
+  testButtonPressed: { opacity: 0.88 },
+  testButtonDisabled: { opacity: 0.55 },
+  testButtonText: {
+    color: "#ffffff",
+    fontFamily: fonts.body,
+    fontSize: 13,
+    fontWeight: fontWeights.bold,
+  },
   note: { borderLeftColor: colors.secondary, borderLeftWidth: 3, gap: 4, paddingHorizontal: 14, paddingVertical: 4 },
   noteTitle: { color: colors.primary, fontFamily: fonts.heading, fontSize: 13, fontWeight: fontWeights.semibold },
   noteText: { color: "#687588", fontFamily: fonts.body, fontSize: 12, lineHeight: 18 },
