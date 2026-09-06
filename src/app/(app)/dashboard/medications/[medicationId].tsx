@@ -56,7 +56,7 @@ export default function MedicationDetailsScreen() {
             {error || "This medication could not be found."}
           </Text>
           <HapticButton
-            onPress={() => router.dismissTo("/dashboard/medications")}
+            onPress={() => router.dismissTo("/medications")}
             style={styles.returnButton}
           >
             <Text style={styles.returnButtonText}>Return to medications</Text>
@@ -123,7 +123,7 @@ export default function MedicationDetailsScreen() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(`${medication.name} deleted`, "success");
       await waitForToastPresentation();
-      router.dismissTo("/dashboard/medications" as Href);
+      router.dismissTo("/medications" as Href);
     } catch (deleteError) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(
@@ -141,7 +141,7 @@ export default function MedicationDetailsScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <BackButton href={"/dashboard/medications" as Href} />
+        <BackButton href={"/medications" as Href} />
 
         <View style={styles.identitySection}>
           <View style={styles.iconFrame}>
@@ -197,7 +197,7 @@ export default function MedicationDetailsScreen() {
           <HapticButton
             onPress={() =>
               router.push(
-                `/dashboard/medications/${medication.id}/edit` as Href,
+                `/medications/${medication.id}/edit` as Href,
               )
             }
             style={styles.editButton}
@@ -300,7 +300,7 @@ export default function MedicationDetailsScreen() {
                   key={entry.id}
                   onEdit={() =>
                     router.push(
-                      `/dashboard/medications/${medication.id}/logs/${entry.id}/edit?returnTo=detail` as Href,
+                      `/medications/${medication.id}/logs/${entry.id}/edit?returnTo=detail` as Href,
                     )
                   }
                 />
@@ -320,7 +320,7 @@ export default function MedicationDetailsScreen() {
             <HapticButton
               onPress={() =>
                 router.push(
-                  `/dashboard/medications/${medication.id}/logs/add?returnTo=detail` as Href,
+                  `/medications/${medication.id}/logs/add?returnTo=detail` as Href,
                 )
               }
               style={styles.addLogButton}
@@ -330,7 +330,7 @@ export default function MedicationDetailsScreen() {
             <HapticButton
               onPress={() =>
                 router.push(
-                  `/dashboard/medications/${medication.id}/logs` as Href,
+                  `/medications/${medication.id}/logs` as Href,
                 )
               }
               style={styles.viewLogButton}

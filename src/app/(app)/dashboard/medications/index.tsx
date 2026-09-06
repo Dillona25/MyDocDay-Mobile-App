@@ -1,4 +1,3 @@
-import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { MedicationCard } from "@/components/medications/medication-card";
 import { useMedications } from "@/hooks/useMedications";
@@ -45,8 +44,6 @@ export default function MedicationsScreen() {
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
       >
-        <BackButton href={"/dashboard" as Href} />
-
         <View style={styles.headerRow}>
           <View style={styles.headerCopy}>
             <Text style={styles.eyebrow}>Medications</Text>
@@ -131,7 +128,7 @@ export default function MedicationsScreen() {
                 medication={medication}
                 onPress={() =>
                   router.push(
-                    `/dashboard/medications/${medication.id}` as Href,
+                    `/medications/${medication.id}` as Href,
                   )
                 }
                 ownerName={user?.firstName || "Account owner"}

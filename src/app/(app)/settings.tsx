@@ -133,6 +133,20 @@ export default function SettingsScreen() {
           </Text>
         </View>
 
+        <SettingsSection title="Navigation">
+          <SettingsLink
+            description="Keep Home fixed and choose three more items around the center Add button."
+            icon={require("../../assets/gear-solid-full.svg")}
+            label="Customize tabs"
+            onPress={() => router.push("/customize-navigation" as Href)}
+            value="4 + Add"
+          />
+          <Text style={styles.sectionHelp}>
+            Anything not shown in the tab bar remains available from the Home
+            dashboard.
+          </Text>
+        </SettingsSection>
+
         <SettingsSection title="Dashboard">
           <SettingsLink
             description="Set one widget order used across every family view."

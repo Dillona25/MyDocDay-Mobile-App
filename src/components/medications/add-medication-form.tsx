@@ -400,7 +400,7 @@ export function AddMedicationForm({
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(`${result.medication.name} added`, "success");
       await waitForToastPresentation();
-      router.navigate("/dashboard/medications");
+      router.navigate("/medications");
     } catch (error) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast(

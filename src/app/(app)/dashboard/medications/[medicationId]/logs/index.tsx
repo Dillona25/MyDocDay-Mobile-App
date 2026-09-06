@@ -56,7 +56,7 @@ export default function MedicationLogHistoryScreen() {
             {error || "This medication could not be found."}
           </Text>
           <HapticButton
-            onPress={() => router.dismissTo("/dashboard/medications" as Href)}
+            onPress={() => router.dismissTo("/medications" as Href)}
             style={styles.returnButton}
           >
             <Text style={styles.returnButtonText}>Return to medications</Text>
@@ -85,7 +85,7 @@ export default function MedicationLogHistoryScreen() {
         showsVerticalScrollIndicator={false}
       >
         <BackButton
-          href={`/dashboard/medications/${medication.id}` as Href}
+          href={`/medications/${medication.id}` as Href}
         />
 
         <View style={styles.header}>
@@ -125,7 +125,7 @@ export default function MedicationLogHistoryScreen() {
         <HapticButton
           onPress={() =>
             router.push(
-              `/dashboard/medications/${medication.id}/logs/add` as Href,
+              `/medications/${medication.id}/logs/add` as Href,
             )
           }
           style={styles.addButton}
@@ -149,7 +149,7 @@ export default function MedicationLogHistoryScreen() {
                 onDelete={() => setEntryToDelete(entry.id)}
                 onEdit={() =>
                   router.push(
-                    `/dashboard/medications/${medication.id}/logs/${entry.id}/edit` as Href,
+                    `/medications/${medication.id}/logs/${entry.id}/edit` as Href,
                   )
                 }
               />

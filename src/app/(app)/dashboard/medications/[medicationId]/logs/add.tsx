@@ -27,8 +27,8 @@ export default function AddMedicationLogScreen() {
   const { showToast } = useToast();
   const createTaskMutation = useCreateCareTask();
   const medication = medications.find((item) => item.id === numericMedicationId);
-  const historyPath = `/dashboard/medications/${numericMedicationId}/logs` as Href;
-  const detailPath = `/dashboard/medications/${numericMedicationId}` as Href;
+  const historyPath = `/medications/${numericMedicationId}/logs` as Href;
+  const detailPath = `/medications/${numericMedicationId}` as Href;
   const destination = returnTo === "detail" ? detailPath : historyPath;
 
   if (isLoading) {
@@ -44,7 +44,7 @@ export default function AddMedicationLogScreen() {
             {error || "This medication could not be found."}
           </Text>
           <HapticButton
-            onPress={() => router.dismissTo("/dashboard/medications" as Href)}
+            onPress={() => router.dismissTo("/medications" as Href)}
             style={styles.returnButton}
           >
             <Text style={styles.returnButtonText}>Return to medications</Text>
