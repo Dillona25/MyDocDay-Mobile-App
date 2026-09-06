@@ -43,6 +43,7 @@ import {
   type Control,
   type ControllerProps,
   useForm,
+  useWatch,
 } from "react-hook-form";
 import {
   Platform,
@@ -221,20 +222,22 @@ export default function AddAppointmentForm({
     reset,
     setValue,
     trigger,
-    watch,
     formState: { isSubmitting, isValid },
   } = useForm<AppointmentFormData>({
     defaultValues: resolvedInitialData,
     mode: "onChange",
   });
-  const selectedProviderMode = watch("providerSelection");
-  const selectedCareMemberId = watch("careMemberId");
-  const selectedProviderId = watch("providerId");
-  const selectedAppointmentType = watch("appointmentType");
-  const selectedAppointmentDate = watch("date");
-  const recurrenceStatus = watch("recurrenceStatus");
-  const recurrencePattern = watch("recurrencePattern");
-  const providerVisitWindowDate = watch("providerVisitWindowDate");
+  const selectedProviderMode = useWatch({ control, name: "providerSelection" });
+  const selectedCareMemberId = useWatch({ control, name: "careMemberId" });
+  const selectedProviderId = useWatch({ control, name: "providerId" });
+  const selectedAppointmentType = useWatch({ control, name: "appointmentType" });
+  const selectedAppointmentDate = useWatch({ control, name: "date" });
+  const recurrenceStatus = useWatch({ control, name: "recurrenceStatus" });
+  const recurrencePattern = useWatch({ control, name: "recurrencePattern" });
+  const providerVisitWindowDate = useWatch({
+    control,
+    name: "providerVisitWindowDate",
+  });
   const availableProviders = providers.filter((provider) =>
     selectedCareMemberId === "self"
       ? provider.isForAccountOwner

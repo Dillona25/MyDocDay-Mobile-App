@@ -46,6 +46,7 @@ import {
   type ControllerProps,
   type UseFormSetValue,
   useForm,
+  useWatch,
 } from "react-hook-form";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -136,18 +137,23 @@ export default function AddProviderForm({
     reset,
     setValue,
     trigger,
-    watch,
     formState: { isSubmitting, isValid },
   } = useForm<ProviderFormData>({
     defaultValues: formDefaults,
     mode: "onChange",
   });
-  const providerType = watch("type");
-  const isForAccountOwner = watch("isForAccountOwner");
-  const scheduleAnswer = watch("scheduleAnswer");
-  const nextAppointmentStatus = watch("nextAppointmentStatus");
-  const reminderLeadDays = watch("reminderLeadDays");
-  const secondReminderLeadDays = watch("secondReminderLeadDays");
+  const providerType = useWatch({ control, name: "type" });
+  const isForAccountOwner = useWatch({ control, name: "isForAccountOwner" });
+  const scheduleAnswer = useWatch({ control, name: "scheduleAnswer" });
+  const nextAppointmentStatus = useWatch({
+    control,
+    name: "nextAppointmentStatus",
+  });
+  const reminderLeadDays = useWatch({ control, name: "reminderLeadDays" });
+  const secondReminderLeadDays = useWatch({
+    control,
+    name: "secondReminderLeadDays",
+  });
 
   useEffect(() => {
     void trigger(["firstName", "lastName", "clinicName", "specialty"]);
