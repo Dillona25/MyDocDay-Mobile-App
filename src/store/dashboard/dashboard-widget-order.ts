@@ -42,6 +42,10 @@ export async function saveDashboardWidgetOrder(
   );
 }
 
+export function deleteDashboardWidgetOrder(userId: number) {
+  return SecureStore.deleteItemAsync(storageKey(userId));
+}
+
 // Keeps saved preferences forward-compatible when widgets are added or removed.
 export function normalizeDashboardWidgetOrder(
   value: unknown,

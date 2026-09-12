@@ -67,7 +67,7 @@ const supportItems: AccountItem[] = [
   },
   {
     label: "Contact",
-    description: "Support, feedback, and account deletion",
+    description: "Support, feedback, and account access help",
     route: "/contact" as Href,
   },
 ];

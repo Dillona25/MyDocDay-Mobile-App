@@ -46,6 +46,10 @@ export async function saveSelectedTabs(
   );
 }
 
+export function deleteSelectedTabs(userId: number) {
+  return SecureStore.deleteItemAsync(storageKey(userId));
+}
+
 // Rejects duplicates and fills removed or unknown destinations with safe defaults.
 export function normalizeSelectedTabs(value: unknown): CustomizableTabId[] {
   const validIds = new Set<CustomizableTabId>(customizableTabIds);

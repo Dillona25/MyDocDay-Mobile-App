@@ -132,6 +132,12 @@ export default function AppLayout() {
         }}
       />
       <Tabs.Screen
+        name="delete-account"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="contact"
         options={{
           href: null,

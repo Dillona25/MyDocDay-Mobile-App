@@ -90,21 +90,21 @@ export default function ContactScreen() {
         </View>
 
         <View style={styles.deletionSection}>
-          <Text style={styles.deletionEyebrow}>Account and data</Text>
-          <Text style={styles.deletionTitle}>Delete your MyDocDay account</Text>
+          <Text style={styles.deletionEyebrow}>Account access</Text>
+          <Text style={styles.deletionTitle}>Can&apos;t access your account?</Text>
           <Text style={styles.deletionText}>
-            Open our support page to request permanent deletion of your account
-            and associated care information. We may need to verify your request
-            before completing it.
+            Account deletion begins in MyDocDay Settings. If you cannot sign in
+            to reach Settings, open our support page for account access and
+            deletion help.
           </Text>
           <HapticButton
-            accessibilityLabel="Open the MyDocDay account deletion request page"
+            accessibilityLabel="Open MyDocDay account access support"
             accessibilityRole="link"
             onPress={() => void openAccountDeletionPage()}
             style={styles.deletionButton}
           >
             <Text style={styles.deletionButtonText}>
-              Request Account Deletion
+              Get Account Help
             </Text>
           </HapticButton>
           <Text style={styles.externalHint}>Opens mydocday.com</Text>

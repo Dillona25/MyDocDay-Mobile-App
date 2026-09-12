@@ -7,19 +7,21 @@ import type { CareScope } from "./CareScopeContext";
 
 const careScopeKeyPrefix = "mydocday_care_scope";
 
+function storageKey(userId: number) {
+  return `${careScopeKeyPrefix}_${userId}`;
+}
+
 // Saves the account's current family filter between app launches.
 export async function saveCareScope(userId: number, scope: CareScope) {
   await SecureStore.setItemAsync(
-    `${careScopeKeyPrefix}_${userId}`,
+    storageKey(userId),
     JSON.stringify(scope),
   );
 }
 
 // Loads a valid saved scope or falls back to the complete family view.
 export async function getCareScope(userId: number): Promise<CareScope> {
-  const storedValue = await SecureStore.getItemAsync(
-    `${careScopeKeyPrefix}_${userId}`,
-  );
+  const storedValue = await SecureStore.getItemAsync(storageKey(userId));
 
   if (!storedValue) {
     return { type: "all" };
@@ -36,6 +38,10 @@ export async function getCareScope(userId: number): Promise<CareScope> {
   }
 
   return { type: "all" };
+}
+
+export function deleteCareScope(userId: number) {
+  return SecureStore.deleteItemAsync(storageKey(userId));
 }
 
 // Prevents malformed local storage from entering the shared scope state.
