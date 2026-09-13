@@ -1,10 +1,6 @@
 import { HapticButton } from "@/components/common/HapticButton";
+import { getCareTaskDisplayItems } from "@/components/reminders/care-task-grouping";
 import {
-  getCareTaskAssigneeName,
-  getCareTaskDisplayItems,
-} from "@/components/reminders/care-task-grouping";
-import {
-  formatTaskTime,
   getDaysUntilDue,
   getDuePresentation,
 } from "@/components/reminders/reminder-display";
@@ -24,7 +20,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 const maximumVisibleReminders = 3;
 
 export function ReminderWidget() {
-  const { token, user } = useAuth();
+  const { token } = useAuth();
   const { showToast } = useToast();
   const { matchesCareMember, scope } = useCareScope();
   const { error, isLoading, tasks } = useCareTasks();
@@ -114,22 +110,6 @@ export function ReminderWidget() {
           {visibleReminders.map((item) => {
             const task = item.primaryTask;
             const due = getDuePresentation(task.dueDate);
-            const completedCount = item.tasks.filter(
-              (memberTask) => memberTask.status === "completed",
-            ).length;
-            const assigneeNames = item.tasks.map((memberTask) =>
-              getCareTaskAssigneeName(memberTask, user?.firstName),
-            );
-            const metadata = [
-              `For ${assigneeNames.join(", ")}`,
-              item.kind === "family"
-                ? `${completedCount} of ${item.tasks.length} complete`
-                : undefined,
-              formatTaskTime(task.dueTime),
-              task.providerName ?? undefined,
-            ]
-              .filter(Boolean)
-              .join(" - ");
 
             return (
               <HapticButton
@@ -156,17 +136,7 @@ export function ReminderWidget() {
                   pressed ? styles.reminderRowPressed : null,
                 ]}
               >
-                {item.kind === "family" ? (
-                  <View
-                    accessibilityLabel={`${item.tasks.length} people included`}
-                    accessible
-                    style={styles.familyCountBadge}
-                  >
-                    <Text style={styles.familyCountText}>
-                      {item.tasks.length}
-                    </Text>
-                  </View>
-                ) : (
+                {item.kind !== "family" ? (
                   <HapticButton
                     accessibilityLabel={`Mark ${task.title} complete`}
                     accessibilityRole="checkbox"
@@ -190,15 +160,23 @@ export function ReminderWidget() {
                       ]}
                     />
                   </HapticButton>
-                )}
+                ) : null}
 
                 <View style={styles.reminderContent}>
-                  <Text numberOfLines={1} style={styles.reminderTitle}>
+                  <Text
+                    ellipsizeMode="tail"
+                    numberOfLines={1}
+                    style={styles.reminderTitle}
+                  >
                     {task.title}
                   </Text>
-                  {metadata ? (
-                    <Text numberOfLines={1} style={styles.reminderMeta}>
-                      {metadata}
+                  {task.notes ? (
+                    <Text
+                      ellipsizeMode="tail"
+                      numberOfLines={2}
+                      style={styles.reminderDescription}
+                    >
+                      {task.notes}
                     </Text>
                   ) : null}
                 </View>
@@ -332,7 +310,7 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   reminderRow: {
-    alignItems: "center",
+    alignItems: "flex-start",
     borderBottomColor: "rgba(31, 53, 87, 0.08)",
     borderBottomWidth: 1,
     flexDirection: "row",
@@ -350,6 +328,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     height: 22,
     justifyContent: "center",
+    marginTop: 2,
     width: 22,
   },
   completionDot: {
@@ -361,22 +340,6 @@ const styles = StyleSheet.create({
   completionDotPending: {
     backgroundColor: colors.secondary,
   },
-  familyCountBadge: {
-    alignItems: "center",
-    backgroundColor: "rgba(28, 184, 178, 0.12)",
-    borderColor: "rgba(28, 184, 178, 0.28)",
-    borderRadius: 11,
-    borderWidth: 1,
-    height: 22,
-    justifyContent: "center",
-    width: 22,
-  },
-  familyCountText: {
-    color: "#39716f",
-    fontFamily: fonts.body,
-    fontSize: 10,
-    fontWeight: fontWeights.bold,
-  },
   reminderContent: {
     flex: 1,
     minWidth: 0,
@@ -386,16 +349,19 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: 14,
     fontWeight: fontWeights.semibold,
+    lineHeight: 19,
   },
-  reminderMeta: {
+  reminderDescription: {
     color: "#7b8798",
     fontFamily: fonts.body,
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 3,
   },
   dueBadge: {
     borderRadius: 5,
     flexShrink: 0,
+    marginTop: 1,
     paddingHorizontal: 7,
     paddingVertical: 5,
   },

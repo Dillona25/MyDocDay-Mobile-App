@@ -5,13 +5,12 @@ import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 
 type CareTaskCardProps = {
-  careMemberName?: string;
   title: string;
   dueDate: string;
   dueLabel: string;
   notes?: string;
-  provider?: string;
   dueTone: "safe" | "warning" | "urgent";
+  isCompleted?: boolean;
   isCompleting?: boolean;
   onComplete?: () => void;
   onPress?: () => void;
@@ -19,13 +18,12 @@ type CareTaskCardProps = {
 };
 
 export function CareTaskCard({
-  careMemberName,
   title,
   dueDate,
   dueLabel,
   notes,
-  provider,
   dueTone,
+  isCompleted = false,
   isCompleting = false,
   onComplete,
   onPress,
@@ -49,24 +47,32 @@ export function CareTaskCard({
       ]}
     >
       <HapticButton
-        accessibilityLabel={`Mark ${title} complete`}
+        accessibilityLabel={
+          isCompleted ? `${title} is complete` : `Mark ${title} complete`
+        }
         accessibilityRole="checkbox"
-        disabled={!onComplete || isCompleting}
+        accessibilityState={{ checked: isCompleted }}
+        disabled={isCompleted || !onComplete || isCompleting}
         onPress={(event) => {
           event.stopPropagation();
           onComplete?.();
         }}
         style={[
           styles.completionButton,
+          isCompleted ? styles.completionButtonComplete : null,
           isCompleting ? styles.completionButtonPending : null,
         ]}
       >
-        <View
-          style={[
-            styles.completionDot,
-            isCompleting ? styles.completionDotPending : null,
-          ]}
-        />
+        {isCompleted ? (
+          <Text style={styles.completionCheck}>✓</Text>
+        ) : (
+          <View
+            style={[
+              styles.completionDot,
+              isCompleting ? styles.completionDotPending : null,
+            ]}
+          />
+        )}
       </HapticButton>
 
       <View style={styles.dateBlock}>
@@ -78,78 +84,47 @@ export function CareTaskCard({
       </View>
 
       <View style={styles.content}>
-        <View style={styles.titleGroup}>
-          <Text numberOfLines={2} style={styles.title}>
-            {title}
-          </Text>
-          <View style={styles.titleActions}>
-            {careMemberName ? (
-              <View
-                accessibilityLabel={`For ${careMemberName}`}
-                accessible
-                style={styles.assignee}
-              >
-                <Image
-                  contentFit="contain"
-                  source={require("../../assets/people-roof-solid-full.svg")}
-                  style={styles.assigneeIcon}
-                />
-                <Text ellipsizeMode="tail" numberOfLines={1} style={styles.assigneeText}>
-                  For {careMemberName}
-                </Text>
-              </View>
-            ) : null}
-            <View
-              style={[
-                styles.dueBadge,
-                dueTone === "safe" ? styles.dueBadgeSafe : null,
-                dueTone === "warning" ? styles.dueBadgeWarning : null,
-                dueTone === "urgent" ? styles.dueBadgeUrgent : null,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.dueText,
-                  dueTone === "safe" ? styles.dueTextSafe : null,
-                  dueTone === "warning" ? styles.dueTextWarning : null,
-                  dueTone === "urgent" ? styles.dueTextUrgent : null,
-                ]}
-              >
-                {dueLabel}
-              </Text>
-            </View>
-          </View>
-        </View>
+        <Text ellipsizeMode="tail" numberOfLines={1} style={styles.title}>
+          {title}
+        </Text>
 
         {notes ? (
-          <Text numberOfLines={2} style={styles.notes}>
+          <Text ellipsizeMode="tail" numberOfLines={2} style={styles.notes}>
             {notes}
           </Text>
         ) : null}
 
-        {timeLabel ? (
-          <View style={styles.timeRow}>
-            <Image
-              contentFit="contain"
-              source={require("../../assets/calendar-solid-full.svg")}
-              style={styles.metaIcon}
-            />
-            <Text style={styles.metaText}>{timeLabel}</Text>
-          </View>
-        ) : null}
-
-        {provider ? (
-          <View style={styles.providerRow}>
-            <Image
-              contentFit="contain"
-              source={require("../../assets/user-doctor-solid-full.svg")}
-              style={styles.metaIcon}
-            />
-            <Text numberOfLines={1} style={styles.metaText}>
-              {provider}
+        <View style={styles.dueRow}>
+          {timeLabel ? (
+            <View style={styles.timeRow}>
+              <Image
+                contentFit="contain"
+                source={require("../../assets/calendar-solid-full.svg")}
+                style={styles.metaIcon}
+              />
+              <Text style={styles.metaText}>{timeLabel}</Text>
+            </View>
+          ) : null}
+          <View
+            style={[
+              styles.dueBadge,
+              dueTone === "safe" ? styles.dueBadgeSafe : null,
+              dueTone === "warning" ? styles.dueBadgeWarning : null,
+              dueTone === "urgent" ? styles.dueBadgeUrgent : null,
+            ]}
+          >
+            <Text
+              style={[
+                styles.dueText,
+                dueTone === "safe" ? styles.dueTextSafe : null,
+                dueTone === "warning" ? styles.dueTextWarning : null,
+                dueTone === "urgent" ? styles.dueTextUrgent : null,
+              ]}
+            >
+              {dueLabel}
             </Text>
           </View>
-        ) : null}
+        </View>
       </View>
     </HapticButton>
   );
@@ -192,6 +167,17 @@ const styles = StyleSheet.create({
   },
   completionButtonPending: {
     opacity: 0.45,
+  },
+  completionButtonComplete: {
+    backgroundColor: "#2f7d57",
+    borderColor: "#2f7d57",
+  },
+  completionCheck: {
+    color: "#ffffff",
+    fontFamily: fonts.body,
+    fontSize: 13,
+    fontWeight: fontWeights.bold,
+    lineHeight: 15,
   },
   completionDot: {
     backgroundColor: "transparent",
@@ -237,15 +223,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  titleGroup: {
-    alignItems: "flex-start",
-    flexDirection: "row",
-    gap: 7,
-    justifyContent: "space-between",
-  },
   title: {
     color: colors.primary,
-    flex: 1,
     fontFamily: fonts.heading,
     fontSize: 15,
     fontWeight: fontWeights.semibold,
@@ -286,49 +265,17 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: 5,
   },
-  titleActions: {
+  dueRow: {
     alignItems: "center",
     flexDirection: "row",
-    flexShrink: 0,
-    gap: 6,
-    maxWidth: "58%",
-  },
-  assignee: {
-    alignItems: "center",
-    backgroundColor: "rgba(28, 184, 178, 0.1)",
-    borderRadius: 5,
-    flexDirection: "row",
-    flexShrink: 1,
-    gap: 4,
-    maxWidth: 86,
-    minWidth: 0,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
-  assigneeIcon: {
-    height: 10,
-    tintColor: "#39716f",
-    width: 11,
-  },
-  assigneeText: {
-    color: "#39716f",
-    flexShrink: 1,
-    fontFamily: fonts.body,
-    fontSize: 10,
-    fontWeight: fontWeights.bold,
-    minWidth: 0,
-  },
-  providerRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 6,
+    justifyContent: "space-between",
     marginTop: 10,
   },
   timeRow: {
     alignItems: "center",
+    flex: 1,
     flexDirection: "row",
     gap: 6,
-    marginTop: 10,
   },
   metaIcon: {
     height: 12,

@@ -1,3 +1,4 @@
+import { HapticButton } from "@/components/common/HapticButton";
 import { CareTaskCard } from "@/components/reminders/care-task-card";
 import {
   getCareTaskDisplayItems,
@@ -19,6 +20,7 @@ import { fonts, fontWeights } from "@/theme/fonts";
 import type { CareTask } from "@/types/care-task";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
+import { useState } from "react";
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -28,47 +30,78 @@ import {
   View,
 } from "react-native";
 
+type TaskView = "open" | "completed";
+
+function getCompletedLabel(completedAt: string | null) {
+  if (!completedAt) {
+    return "Completed";
+  }
+
+  return `Completed ${new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+  }).format(new Date(completedAt))}`;
+}
+
 export default function RemindersScreen() {
   const { token, user } = useAuth();
   const { showToast } = useToast();
   const { matchesCareMember, scope } = useCareScope();
   const { error, isLoading, tasks } = useCareTasks();
   const updateTaskMutation = useUpdateCareTask();
+  const [taskView, setTaskView] = useState<TaskView>("open");
   const scopedTasks = tasks.filter((task) =>
     matchesCareMember(task.careMemberId),
   );
-  const taskItems = getCareTaskDisplayItems(
+  const openTaskItems = getCareTaskDisplayItems(
     scopedTasks,
     scope.type === "all",
   );
-  const taskGroups = [
-    {
-      key: "due-soon",
-      title: "Due Soon",
-      description: "Due within the next 7 days",
-      items: taskItems.filter(
-        (item) => getDaysUntilDue(item.primaryTask.dueDate) <= 7,
-      ),
-    },
-    {
-      key: "coming-up",
-      title: "Coming Up",
-      description: "Due in 8-59 days",
-      items: taskItems.filter((item) => {
-        const daysUntilDue = getDaysUntilDue(item.primaryTask.dueDate);
+  const completedTaskItems = getCareTaskDisplayItems(
+    scopedTasks,
+    scope.type === "all",
+    "completed",
+  );
+  const taskItems =
+    taskView === "open" ? openTaskItems : completedTaskItems;
+  const taskGroups =
+    taskView === "completed"
+      ? [
+          {
+            key: "completed",
+            title: "Completed Tasks",
+            description: "Most recently completed first",
+            items: completedTaskItems,
+          },
+        ]
+      : [
+          {
+            key: "due-soon",
+            title: "Due Soon",
+            description: "Due within the next 7 days",
+            items: openTaskItems.filter(
+              (item) => getDaysUntilDue(item.primaryTask.dueDate) <= 7,
+            ),
+          },
+          {
+            key: "coming-up",
+            title: "Coming Up",
+            description: "Due in 8-59 days",
+            items: openTaskItems.filter((item) => {
+              const daysUntilDue = getDaysUntilDue(item.primaryTask.dueDate);
 
-        return daysUntilDue > 7 && daysUntilDue < 60;
-      }),
-    },
-    {
-      key: "later",
-      title: "Due Later",
-      description: "Due in 60 days or more",
-      items: taskItems.filter(
-        (item) => getDaysUntilDue(item.primaryTask.dueDate) >= 60,
-      ),
-    },
-  ];
+              return daysUntilDue > 7 && daysUntilDue < 60;
+            }),
+          },
+          {
+            key: "later",
+            title: "Due Later",
+            description: "Due in 60 days or more",
+            items: openTaskItems.filter(
+              (item) => getDaysUntilDue(item.primaryTask.dueDate) >= 60,
+            ),
+          },
+        ];
 
   async function completeReminder(task: CareTask) {
     if (!token) {
@@ -110,6 +143,34 @@ export default function RemindersScreen() {
           </Text>
         </View>
 
+        <View accessibilityRole="tablist" style={styles.filterRow}>
+          {(["open", "completed"] as const).map((view) => {
+            const isActive = taskView === view;
+
+            return (
+              <HapticButton
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
+                key={view}
+                onPress={() => setTaskView(view)}
+                style={[
+                  styles.filterButton,
+                  isActive ? styles.filterButtonActive : null,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    isActive ? styles.filterTextActive : null,
+                  ]}
+                >
+                  {view === "open" ? "Open" : "Completed"}
+                </Text>
+              </HapticButton>
+            );
+          })}
+        </View>
+
         <View style={styles.taskSection}>
           <View style={styles.taskList}>
             {isLoading ? (
@@ -123,9 +184,15 @@ export default function RemindersScreen() {
 
             {!isLoading && !error && taskItems.length === 0 ? (
               <View style={styles.emptyState}>
-                <Text style={styles.emptyTitle}>No health reminders yet</Text>
+                <Text style={styles.emptyTitle}>
+                  {taskView === "open"
+                    ? "No open health reminders"
+                    : "No completed health reminders"}
+                </Text>
                 <Text style={styles.emptyText}>
-                  Use the + button to add a health reminder. It will appear here.
+                  {taskView === "open"
+                    ? "Use the + button to add a health reminder. It will appear here."
+                    : "Health reminders you complete will appear here for future reference."}
                 </Text>
               </View>
             ) : null}
@@ -152,6 +219,11 @@ export default function RemindersScreen() {
                             return (
                               <FamilyCareTaskCard
                                 accountOwnerName={user?.firstName}
+                                completionLabel={
+                                  taskView === "completed"
+                                    ? getCompletedLabel(task.completedAt)
+                                    : undefined
+                                }
                                 completingTaskId={
                                   updateTaskMutation.isPending
                                     ? updateTaskMutation.variables?.[0].taskId
@@ -172,14 +244,16 @@ export default function RemindersScreen() {
 
                           return (
                             <CareTaskCard
-                              careMemberName={
-                                task.careMember?.firstName ||
-                                user?.firstName ||
-                                "Account owner"
-                              }
                               dueDate={task.dueDate}
-                              dueLabel={due.label}
-                              dueTone={due.tone}
+                              dueLabel={
+                                taskView === "completed"
+                                  ? getCompletedLabel(task.completedAt)
+                                  : due.label
+                              }
+                              dueTone={
+                                taskView === "completed" ? "safe" : due.tone
+                              }
+                              isCompleted={taskView === "completed"}
                               isCompleting={
                                 updateTaskMutation.isPending &&
                                 updateTaskMutation.variables?.[0].taskId ===
@@ -187,15 +261,22 @@ export default function RemindersScreen() {
                               }
                               key={item.key}
                               notes={task.notes ?? undefined}
-                              onComplete={() => completeReminder(task)}
+                              onComplete={
+                                taskView === "open"
+                                  ? () => completeReminder(task)
+                                  : undefined
+                              }
                               onPress={() =>
                                 router.push({
                                   pathname: "/reminders/[taskId]",
                                   params: { taskId: task.id },
                                 })
                               }
-                              provider={task.providerName ?? undefined}
-                              timeLabel={formatTaskTime(task.dueTime)}
+                              timeLabel={
+                                taskView === "open"
+                                  ? formatTaskTime(task.dueTime)
+                                  : undefined
+                              }
                               title={task.title}
                             />
                           );
@@ -247,6 +328,35 @@ const styles = StyleSheet.create({
   },
   taskSection: {
     gap: 14,
+  },
+  filterRow: {
+    backgroundColor: "#ffffff",
+    borderColor: "rgba(31, 53, 87, 0.1)",
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 5,
+    padding: 5,
+  },
+  filterButton: {
+    alignItems: "center",
+    borderRadius: 6,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 42,
+    paddingHorizontal: 8,
+  },
+  filterButtonActive: {
+    backgroundColor: colors.secondary,
+  },
+  filterText: {
+    color: colors.primary,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    fontWeight: fontWeights.semibold,
+  },
+  filterTextActive: {
+    color: "#ffffff",
   },
   taskList: {
     gap: 22,

@@ -8,10 +8,12 @@ import { StyleSheet, Text, View } from "react-native";
 import { HapticButton } from "@/components/common/HapticButton";
 
 export function MedicationCard({
+  hasReorderHandle = false,
   medication,
   onPress,
   ownerName,
 }: {
+  hasReorderHandle?: boolean;
   medication: MedicationUiModel;
   onPress?: () => void;
   ownerName: string;
@@ -37,26 +39,16 @@ export function MedicationCard({
             style={styles.icon}
           />
         </View>
-        <View style={styles.headingCopy}>
+        <View
+          style={[
+            styles.headingCopy,
+            hasReorderHandle ? styles.headingCopyWithHandle : null,
+          ]}
+        >
           <Text numberOfLines={2} style={styles.name}>
             {medication.name}
           </Text>
           {detail ? <Text style={styles.detail}>{detail}</Text> : null}
-        </View>
-        <View
-          style={[
-            styles.statusBadge,
-            medication.status === "active" ? styles.statusBadgeActive : null,
-          ]}
-        >
-          <Text
-            style={[
-              styles.statusText,
-              medication.status === "active" ? styles.statusTextActive : null,
-            ]}
-          >
-            {medication.status}
-          </Text>
         </View>
       </View>
 
@@ -122,6 +114,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  headingCopyWithHandle: { paddingRight: 32 },
   name: {
     color: colors.primary,
     fontFamily: fonts.heading,
@@ -133,25 +126,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 12,
     marginTop: 2,
-  },
-  statusBadge: {
-    backgroundColor: "#f1f5f9",
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-  },
-  statusBadgeActive: {
-    backgroundColor: "rgba(28, 184, 178, 0.12)",
-  },
-  statusText: {
-    color: "#68778b",
-    fontFamily: fonts.body,
-    fontSize: 10,
-    fontWeight: fontWeights.bold,
-    textTransform: "uppercase",
-  },
-  statusTextActive: {
-    color: colors.secondary,
   },
   schedule: {
     color: colors.primary,

@@ -1,5 +1,5 @@
 import { getTaskSortValue } from "@/components/reminders/reminder-display";
-import type { CareTask } from "@/types/care-task";
+import type { CareTask, CareTaskStatus } from "@/types/care-task";
 
 export type SingleCareTaskItem = {
   key: string;
@@ -57,11 +57,12 @@ function sortTasks(first: CareTask, second: CareTask) {
 export function getCareTaskDisplayItems(
   tasks: CareTask[],
   groupFamilyActions: boolean,
+  status: CareTaskStatus = "pending",
 ): CareTaskDisplayItem[] {
   if (!groupFamilyActions) {
     return tasks
-      .filter((task) => task.status === "pending")
-      .sort(sortTasks)
+      .filter((task) => task.status === status)
+      .sort(status === "completed" ? sortCompletedTasks : sortTasks)
       .map((task) => ({
         key: `task-${task.id}`,
         kind: "single" as const,
@@ -77,7 +78,7 @@ export function getCareTaskDisplayItems(
     const groupKey = getGeneratedGroupKey(task);
 
     if (!groupKey) {
-      if (task.status === "pending") standaloneTasks.push(task);
+      if (task.status === status) standaloneTasks.push(task);
       continue;
     }
 
@@ -86,7 +87,10 @@ export function getCareTaskDisplayItems(
     groupedTasks.set(groupKey, existingTasks);
   }
 
-  const items: CareTaskDisplayItem[] = standaloneTasks.map((task) => ({
+  const sortedStandaloneTasks = standaloneTasks.sort(
+    status === "completed" ? sortCompletedTasks : sortTasks,
+  );
+  const items: CareTaskDisplayItem[] = sortedStandaloneTasks.map((task) => ({
     key: `task-${task.id}`,
     kind: "single",
     primaryTask: task,
@@ -95,14 +99,18 @@ export function getCareTaskDisplayItems(
 
   for (const [groupKey, matchingTasks] of groupedTasks) {
     const sortedTasks = [...matchingTasks].sort(sortTasks);
-    const pendingTasks = sortedTasks.filter((task) => task.status === "pending");
+    const matchingStatusTasks = sortedTasks
+      .filter((task) => task.status === status)
+      .sort(status === "completed" ? sortCompletedTasks : sortTasks);
 
-    if (pendingTasks.length === 0) continue;
+    if (matchingStatusTasks.length === 0) continue;
 
-    const personCount = new Set(sortedTasks.map(getPersonKey)).size;
+    const groupedDisplayTasks =
+      status === "pending" ? sortedTasks : matchingStatusTasks;
+    const personCount = new Set(groupedDisplayTasks.map(getPersonKey)).size;
 
     if (personCount < 2) {
-      for (const task of pendingTasks) {
+      for (const task of matchingStatusTasks) {
         items.push({
           key: `task-${task.id}`,
           kind: "single",
@@ -116,15 +124,25 @@ export function getCareTaskDisplayItems(
     items.push({
       key: `family-${groupKey}`,
       kind: "family",
-      primaryTask: pendingTasks[0],
-      tasks: sortedTasks,
+      primaryTask: matchingStatusTasks[0],
+      tasks: groupedDisplayTasks,
     });
   }
 
-  return items.sort((first, second) =>
-    getTaskSortValue(first.primaryTask).localeCompare(
+  return items.sort((first, second) => {
+    if (status === "completed") {
+      return sortCompletedTasks(first.primaryTask, second.primaryTask);
+    }
+
+    return getTaskSortValue(first.primaryTask).localeCompare(
       getTaskSortValue(second.primaryTask),
-    ),
+    );
+  });
+}
+
+function sortCompletedTasks(first: CareTask, second: CareTask) {
+  return (second.completedAt ?? second.updatedAt).localeCompare(
+    first.completedAt ?? first.updatedAt,
   );
 }
 
