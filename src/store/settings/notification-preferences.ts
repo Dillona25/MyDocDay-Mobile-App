@@ -55,3 +55,10 @@ export function saveNotificationMessagePrivacy(
 ) {
   return SecureStore.setItemAsync(privacyStorageKey(userId), privacy);
 }
+
+export async function deleteLocalNotificationPreferences(userId: number) {
+  await Promise.all([
+    SecureStore.deleteItemAsync(enabledStorageKey(userId)),
+    SecureStore.deleteItemAsync(privacyStorageKey(userId)),
+  ]);
+}

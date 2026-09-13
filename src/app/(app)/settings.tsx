@@ -287,6 +287,14 @@ export default function SettingsScreen() {
             remote notifications will be connected closer to launch.
           </Text>
         </View>
+
+        <SettingsSection title="Account">
+          <DangerSettingsLink
+            description="Permanently remove your account and saved care information."
+            label="Delete account"
+            onPress={() => router.push("/delete-account" as Href)}
+          />
+        </SettingsSection>
       </ScrollView>
     </SafeAreaView>
   );
@@ -350,6 +358,30 @@ function NotificationPrivacyOption({ description, isSelected, label, onPress }: 
   );
 }
 
+function DangerSettingsLink({ description, label, onPress }: {
+  description: string;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <HapticButton
+      accessibilityLabel={`Open ${label}`}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.actionRow}
+    >
+      <View style={styles.dangerIconFrame}>
+        <Text style={styles.dangerIcon}>!</Text>
+      </View>
+      <View style={styles.rowCopy}>
+        <Text style={styles.dangerRowTitle}>{label}</Text>
+        <Text style={styles.rowDescription}>{description}</Text>
+      </View>
+      <Image contentFit="contain" source={require("../../assets/caret-right-solid-full.svg")} style={styles.caret} />
+    </HapticButton>
+  );
+}
+
 function IconFrame({ source }: { source: number }) {
   return (
     <View style={styles.iconFrame}>
@@ -371,6 +403,9 @@ const styles = StyleSheet.create({
   actionRow: { alignItems: "center", flexDirection: "row", minHeight: 78, paddingHorizontal: 16, paddingVertical: 14 },
   iconFrame: { alignItems: "center", backgroundColor: "rgba(28, 184, 178, 0.14)", borderRadius: 8, height: 38, justifyContent: "center", marginRight: 12, width: 38 },
   icon: { height: 18, tintColor: colors.primary, width: 18 },
+  dangerIconFrame: { alignItems: "center", backgroundColor: "#fff1f1", borderRadius: 8, height: 38, justifyContent: "center", marginRight: 12, width: 38 },
+  dangerIcon: { color: "#d24747", fontFamily: fonts.heading, fontSize: 20, fontWeight: fontWeights.bold },
+  dangerRowTitle: { color: "#d24747", fontFamily: fonts.heading, fontSize: 15, fontWeight: fontWeights.semibold },
   rowCopy: { flex: 1, minWidth: 0 },
   rowTitle: { color: colors.primary, fontFamily: fonts.heading, fontSize: 15, fontWeight: fontWeights.semibold },
   rowDescription: { color: "#687588", fontFamily: fonts.body, fontSize: 12, lineHeight: 17, marginTop: 3 },
