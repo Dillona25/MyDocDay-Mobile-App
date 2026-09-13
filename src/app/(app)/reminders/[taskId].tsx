@@ -3,6 +3,7 @@ import { HapticButton } from "@/components/common/HapticButton";
 import { DeleteCareTaskModal } from "@/components/reminders/delete-care-task-modal";
 import { useCareTasks } from "@/hooks/useCareTasks";
 import { useDeleteCareTask } from "@/hooks/useDeleteCareTask";
+import { useUpdateCareTask } from "@/hooks/useUpdateCareTask";
 import { useToast } from "@/store/ToastContext";
 import { useAuth } from "@/store/auth/AuthContext";
 import { colors } from "@/theme/colors";
@@ -32,13 +33,25 @@ function formatTime(time: string | null) {
   });
 }
 
+function formatCompletedAt(completedAt: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(completedAt));
+}
+
 export default function HealthReminderDetailsScreen() {
   const { taskId } = useLocalSearchParams<{ taskId?: string }>();
   const numericTaskId = Number(taskId);
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { showToast } = useToast();
   const { error, isLoading, tasks } = useCareTasks();
   const deleteTaskMutation = useDeleteCareTask();
+  const updateTaskMutation = useUpdateCareTask();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const task = tasks.find((careTask) => careTask.id === numericTaskId);
 
@@ -62,6 +75,40 @@ export default function HealthReminderDetailsScreen() {
         deleteError instanceof Error
           ? deleteError.message
           : "Unable to delete health reminder",
+        "error",
+      );
+    }
+  }
+
+  async function reopenReminder() {
+    if (!token || !task) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast("Your session has expired. Please sign in again.", "error");
+      return;
+    }
+
+    try {
+      await updateTaskMutation.mutateAsync([
+        {
+          taskId: task.id,
+          careMemberId: task.careMemberId ?? undefined,
+          providerId: task.providerId ?? undefined,
+          title: task.title,
+          notes: task.notes ?? undefined,
+          dueDate: task.dueDate,
+          dueTime: task.dueTime ?? undefined,
+          status: "pending",
+        },
+        token,
+      ]);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast("Health reminder reopened", "success");
+    } catch (reopenError) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast(
+        reopenError instanceof Error
+          ? reopenError.message
+          : "Unable to reopen health reminder",
         "error",
       );
     }
@@ -101,11 +148,39 @@ export default function HealthReminderDetailsScreen() {
           <Text style={styles.editButtonText}>Edit Health Reminder</Text>
         </HapticButton>
         <View style={styles.detailList}>
+          <DetailRow
+            label="For"
+            value={
+              task.careMember?.firstName ||
+              user?.firstName ||
+              "Account owner"
+            }
+          />
           <DetailRow label="Due date" value={formatDate(task.dueDate)} />
           <DetailRow label="Time" value={formatTime(task.dueTime)} />
+          {task.completedAt ? (
+            <DetailRow
+              label="Completed"
+              value={formatCompletedAt(task.completedAt)}
+            />
+          ) : null}
           {task.providerName ? <DetailRow label="Provider" value={task.providerName} /> : null}
           {task.notes ? <DetailRow label="Details" value={task.notes} /> : null}
         </View>
+        {task.status === "completed" ? (
+          <HapticButton
+            disabled={updateTaskMutation.isPending}
+            onPress={reopenReminder}
+            style={[
+              styles.reopenButton,
+              updateTaskMutation.isPending ? styles.buttonPending : null,
+            ]}
+          >
+            <Text style={styles.reopenButtonText}>
+              {updateTaskMutation.isPending ? "Reopening..." : "Reopen Task"}
+            </Text>
+          </HapticButton>
+        ) : null}
         <View style={styles.dangerSection}>
           <Text style={styles.dangerTitle}>Delete Health Reminder</Text>
           <Text style={styles.dangerText}>Permanently remove {task.title} from your health reminders.</Text>
@@ -132,6 +207,9 @@ const styles = StyleSheet.create({
   status: { color: "#536173", fontFamily: fonts.body, fontSize: 14, marginTop: 5 },
   editButton: { alignItems: "center", backgroundColor: colors.primary, borderRadius: 8, justifyContent: "center", marginTop: 24, minHeight: 48 },
   editButtonText: { color: "#ffffff", fontFamily: fonts.body, fontSize: 14, fontWeight: fontWeights.semibold },
+  reopenButton: { alignItems: "center", backgroundColor: colors.secondary, borderRadius: 8, justifyContent: "center", marginTop: 16, minHeight: 48 },
+  reopenButtonText: { color: "#ffffff", fontFamily: fonts.body, fontSize: 14, fontWeight: fontWeights.semibold },
+  buttonPending: { opacity: 0.55 },
   detailList: { backgroundColor: "#ffffff", borderColor: "rgba(31, 53, 87, 0.1)", borderRadius: 8, borderWidth: 1, marginTop: 24, paddingHorizontal: 16 },
   detailRow: { borderBottomColor: "rgba(31, 53, 87, 0.08)", borderBottomWidth: 1, gap: 4, paddingVertical: 14 },
   detailLabel: { color: "#7b8798", fontFamily: fonts.body, fontSize: 11, fontWeight: fontWeights.semibold, textTransform: "uppercase" },

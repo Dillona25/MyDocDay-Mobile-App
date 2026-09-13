@@ -89,6 +89,7 @@ export default function AppLayout() {
       <Tabs.Screen
         name="addition"
         options={{
+          popToTopOnBlur: true,
           title: "Addition",
           tabBarButton: (props) => <HapticButton {...props} />,
           tabBarIcon: ({ color, focused }) => (

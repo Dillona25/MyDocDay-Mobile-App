@@ -1,8 +1,5 @@
 import { HapticButton } from "@/components/common/HapticButton";
-import {
-  formatTaskTime,
-  getDuePresentation,
-} from "@/components/reminders/reminder-display";
+import { getDuePresentation } from "@/components/reminders/reminder-display";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { CareTask } from "@/types/care-task";
@@ -11,6 +8,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 type FamilyCareTaskCardProps = {
   accountOwnerName?: string;
+  completionLabel?: string;
   completingTaskId?: number;
   onComplete: (task: CareTask) => void;
   onOpenTask: (task: CareTask) => void;
@@ -19,6 +17,7 @@ type FamilyCareTaskCardProps = {
 
 export function FamilyCareTaskCard({
   accountOwnerName,
+  completionLabel,
   completingTaskId,
   onComplete,
   onOpenTask,
@@ -26,6 +25,7 @@ export function FamilyCareTaskCard({
 }: FamilyCareTaskCardProps) {
   const primaryTask = tasks.find((task) => task.status === "pending") ?? tasks[0];
   const due = getDuePresentation(primaryTask.dueDate);
+  const isCompletedHistory = Boolean(completionLabel);
   const completedCount = tasks.filter(
     (task) => task.status === "completed",
   ).length;
@@ -40,9 +40,9 @@ export function FamilyCareTaskCard({
       accessibilityLabel={`${primaryTask.title} for ${tasks.length} people, ${completedCount} complete`}
       style={[
         styles.card,
-        due.tone === "safe" ? styles.cardSafe : null,
-        due.tone === "warning" ? styles.cardWarning : null,
-        due.tone === "urgent" ? styles.cardUrgent : null,
+        isCompletedHistory || due.tone === "safe" ? styles.cardSafe : null,
+        !isCompletedHistory && due.tone === "warning" ? styles.cardWarning : null,
+        !isCompletedHistory && due.tone === "urgent" ? styles.cardUrgent : null,
       ]}
     >
       <View style={styles.summaryRow}>
@@ -55,51 +55,54 @@ export function FamilyCareTaskCard({
         </View>
 
         <View style={styles.summaryContent}>
-          <Text numberOfLines={2} style={styles.title}>
+          <Text ellipsizeMode="tail" numberOfLines={1} style={styles.title}>
             {primaryTask.title}
           </Text>
+          {primaryTask.notes ? (
+            <Text ellipsizeMode="tail" numberOfLines={2} style={styles.notes}>
+              {primaryTask.notes}
+            </Text>
+          ) : null}
           <View style={styles.metaRow}>
-            <View style={styles.familyBadge}>
-              <Image
-                contentFit="contain"
-                source={require("../../assets/people-roof-solid-full.svg")}
-                style={styles.familyIcon}
-              />
-              <Text style={styles.familyText}>{tasks.length} people</Text>
-            </View>
             <View
               style={[
                 styles.dueBadge,
-                due.tone === "safe" ? styles.dueBadgeSafe : null,
-                due.tone === "warning" ? styles.dueBadgeWarning : null,
-                due.tone === "urgent" ? styles.dueBadgeUrgent : null,
+                isCompletedHistory || due.tone === "safe"
+                  ? styles.dueBadgeSafe
+                  : null,
+                !isCompletedHistory && due.tone === "warning"
+                  ? styles.dueBadgeWarning
+                  : null,
+                !isCompletedHistory && due.tone === "urgent"
+                  ? styles.dueBadgeUrgent
+                  : null,
               ]}
             >
               <Text
                 style={[
                   styles.dueText,
-                  due.tone === "safe" ? styles.dueTextSafe : null,
-                  due.tone === "warning" ? styles.dueTextWarning : null,
-                  due.tone === "urgent" ? styles.dueTextUrgent : null,
+                  isCompletedHistory || due.tone === "safe"
+                    ? styles.dueTextSafe
+                    : null,
+                  !isCompletedHistory && due.tone === "warning"
+                    ? styles.dueTextWarning
+                    : null,
+                  !isCompletedHistory && due.tone === "urgent"
+                    ? styles.dueTextUrgent
+                    : null,
                 ]}
               >
-                {due.label}
+                {completionLabel ?? due.label}
               </Text>
             </View>
           </View>
-          {primaryTask.providerName ? (
-            <Text numberOfLines={1} style={styles.sharedMeta}>
-              {primaryTask.providerName}
-              {formatTaskTime(primaryTask.dueTime)
-                ? ` · ${formatTaskTime(primaryTask.dueTime)}`
-                : ""}
-            </Text>
-          ) : null}
         </View>
       </View>
 
       <View style={styles.progressHeader}>
-        <Text style={styles.progressTitle}>Family progress</Text>
+        <Text style={styles.progressTitle}>
+          {isCompletedHistory ? "Completed for" : "Family progress"}
+        </Text>
         <Text style={styles.progressCount}>
           {completedCount} of {tasks.length} complete
         </Text>
@@ -229,28 +232,19 @@ const styles = StyleSheet.create({
     fontWeight: fontWeights.semibold,
     lineHeight: 21,
   },
+  notes: {
+    color: "#677488",
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 5,
+  },
   metaRow: {
     alignItems: "center",
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 6,
     marginTop: 8,
-  },
-  familyBadge: {
-    alignItems: "center",
-    backgroundColor: "rgba(28, 184, 178, 0.1)",
-    borderRadius: 5,
-    flexDirection: "row",
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 5,
-  },
-  familyIcon: { height: 10, tintColor: "#39716f", width: 11 },
-  familyText: {
-    color: "#39716f",
-    fontFamily: fonts.body,
-    fontSize: 10,
-    fontWeight: fontWeights.bold,
   },
   dueBadge: { borderRadius: 5, paddingHorizontal: 8, paddingVertical: 5 },
   dueBadgeSafe: { backgroundColor: "rgba(47, 125, 87, 0.13)" },
@@ -264,13 +258,6 @@ const styles = StyleSheet.create({
   dueTextSafe: { color: "#2f7d57" },
   dueTextWarning: { color: "#9a6a0d" },
   dueTextUrgent: { color: "#b53e3e" },
-  sharedMeta: {
-    color: "#7b8798",
-    fontFamily: fonts.body,
-    fontSize: 11,
-    fontWeight: fontWeights.medium,
-    marginTop: 8,
-  },
   progressHeader: {
     alignItems: "center",
     backgroundColor: "rgba(31, 53, 87, 0.035)",

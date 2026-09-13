@@ -1,5 +1,6 @@
 import { HapticButton } from "@/components/common/HapticButton";
 import { formatMedicationSchedule } from "@/components/medications/medication-display";
+import { useMedicationOrder } from "@/hooks/useMedicationOrder";
 import { useMedications } from "@/hooks/useMedications";
 import { useAuth } from "@/store/auth/AuthContext";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
@@ -8,6 +9,7 @@ import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
+import { useMemo } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 const maximumVisibleMedications = 2;
@@ -17,11 +19,24 @@ export function MedicationWidget() {
   const { matchesCareMember } = useCareScope();
   const { error, isLoading, medications, refreshMedications } =
     useMedications();
-  const activeMedications = medications.filter(
-    (medication) =>
-      medication.status === "active" &&
-      matchesCareMember(medication.careMemberId),
+  const medicationIds = useMemo(
+    () => medications.map((medication) => medication.id),
+    [medications],
   );
+  const { isLoading: isOrderLoading, order } =
+    useMedicationOrder(medicationIds);
+  const medicationById = useMemo(
+    () => new Map(medications.map((medication) => [medication.id, medication])),
+    [medications],
+  );
+  const activeMedications = order
+    .map((id) => medicationById.get(id))
+    .filter((medication) => medication !== undefined)
+    .filter(
+      (medication) =>
+        medication.status === "active" &&
+        matchesCareMember(medication.careMemberId),
+    );
   const visibleMedications = activeMedications.slice(
     0,
     maximumVisibleMedications,
@@ -33,12 +48,14 @@ export function MedicationWidget() {
         <View>
           <Text style={styles.title}>Medications</Text>
           <Text style={styles.summary}>
-            {isLoading ? "Loading..." : `${activeMedications.length} active`}
+            {isLoading || isOrderLoading
+              ? "Loading..."
+              : `${activeMedications.length} active`}
           </Text>
         </View>
       </View>
 
-      {isLoading ? (
+      {isLoading || isOrderLoading ? (
         <View style={styles.loadingState}>
           <ActivityIndicator color={colors.secondary} />
           <Text style={styles.emptyText}>Loading medications...</Text>

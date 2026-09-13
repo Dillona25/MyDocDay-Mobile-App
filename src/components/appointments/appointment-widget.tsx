@@ -51,10 +51,11 @@ export function AppointmentWidget() {
   });
   const [selectedDayId, setSelectedDayId] = useState(appointmentDays[0]?.id);
   const selectedDay = appointmentDays.find((day) => day.id === selectedDayId);
-  const selectedAppointments = appointments.filter(
-    (appointment) =>
-      matchesCareMember(appointment.careMemberId) &&
-      appointment.date.slice(0, 10) === selectedDayId,
+  const scopedAppointments = appointments.filter((appointment) =>
+    matchesCareMember(appointment.careMemberId),
+  );
+  const selectedAppointments = scopedAppointments.filter(
+    (appointment) => appointment.date.slice(0, 10) === selectedDayId,
   );
   const visibleAppointments = selectedAppointments.slice(
     0,
@@ -98,10 +99,16 @@ export function AppointmentWidget() {
       <View style={styles.dayRow}>
         {appointmentDays.map((day) => {
           const isSelected = day.id === selectedDayId;
+          const hasAppointments = scopedAppointments.some(
+            (appointment) => appointment.date.slice(0, 10) === day.id,
+          );
 
           return (
             <HapticButton
               key={day.id}
+              accessibilityLabel={`${day.label} ${day.day}${
+                hasAppointments ? ", has an appointment" : ""
+              }`}
               accessibilityRole="button"
               onPress={() => setSelectedDayId(day.id)}
               style={[
@@ -125,6 +132,16 @@ export function AppointmentWidget() {
               >
                 {day.label}
               </Text>
+              <View style={styles.appointmentDotSlot}>
+                {hasAppointments ? (
+                  <View
+                    style={[
+                      styles.appointmentDot,
+                      isSelected ? styles.appointmentDotSelected : null,
+                    ]}
+                  />
+                ) : null}
+              </View>
             </HapticButton>
           );
         })}
@@ -257,6 +274,21 @@ const styles = StyleSheet.create({
   },
   dayTextSelected: {
     color: "#ffffff",
+  },
+  appointmentDotSlot: {
+    alignItems: "center",
+    height: 6,
+    justifyContent: "flex-end",
+    marginTop: 4,
+  },
+  appointmentDot: {
+    backgroundColor: colors.secondary,
+    borderRadius: 3,
+    height: 6,
+    width: 6,
+  },
+  appointmentDotSelected: {
+    backgroundColor: "#ffffff",
   },
   helperText: {
     color: "#536173",

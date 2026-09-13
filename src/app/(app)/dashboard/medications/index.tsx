@@ -1,21 +1,36 @@
 import { HapticButton } from "@/components/common/HapticButton";
 import { MedicationCard } from "@/components/medications/medication-card";
+import { ReorderableMedicationCard } from "@/components/medications/reorderable-medication-card";
+import { useMedicationOrder } from "@/hooks/useMedicationOrder";
 import { useMedications } from "@/hooks/useMedications";
+import { useToast } from "@/store/ToastContext";
 import { useAuth } from "@/store/auth/AuthContext";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import type { MedicationStatus } from "@/types/medication";
-import { router, type Href } from "expo-router";
-import { useRef, useState } from "react";
+import * as Haptics from "expo-haptics";
+import { router, type Href, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Dimensions,
+  LayoutAnimation,
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  UIManager,
   View,
+  type LayoutChangeEvent,
 } from "react-native";
+
+const autoScrollStep = 8;
+const autoScrollIntervalMs = 16;
+const topAutoScrollBoundary = 120;
+const bottomAutoScrollBoundary = 150;
 
 const statusFilters: { label: string; value: MedicationStatus }[] = [
   { label: "Active", value: "active" },
@@ -23,25 +38,325 @@ const statusFilters: { label: string; value: MedicationStatus }[] = [
   { label: "Completed", value: "completed" },
 ];
 
+type MedicationLayout = { height: number; y: number };
+type ActiveDrag = {
+  height: number;
+  id: number;
+  rawTranslationY: number;
+  startScrollOffset: number;
+  startY: number;
+};
+
 export default function MedicationsScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const { user } = useAuth();
+  const { showToast } = useToast();
   const { matchesCareMember } = useCareScope();
   const { error, isLoading, medications, refreshMedications } =
     useMedications();
+  const medicationIds = useMemo(
+    () => medications.map((medication) => medication.id),
+    [medications],
+  );
+  const {
+    isLoading: isOrderLoading,
+    order: medicationOrder,
+    persistOrder,
+  } = useMedicationOrder(medicationIds);
   const [activeFilter, setActiveFilter] =
     useState<MedicationStatus>("active");
-  const visibleMedications = medications.filter(
+  const [isReordering, setIsReordering] = useState(false);
+  const [draftOrder, setDraftOrder] = useState<number[]>([]);
+  const [activeMedicationId, setActiveMedicationId] = useState<number | null>(
+    null,
+  );
+  const scrollOffset = useRef(0);
+  const viewportHeight = useRef(Dimensions.get("window").height);
+  const contentHeight = useRef(0);
+  const layouts = useRef<Record<number, MedicationLayout>>({});
+  const activeDrag = useRef<ActiveDrag | null>(null);
+  const dragTranslateY = useRef(new Animated.Value(0)).current;
+  const draftOrderRef = useRef(draftOrder);
+  const autoScrollDirection = useRef<-1 | 0 | 1>(0);
+  const autoScrollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const updateDragPositionRef = useRef<() => void>(() => undefined);
+  const isSavingOrder = useRef(false);
+  const medicationById = useMemo(
+    () => new Map(medications.map((medication) => [medication.id, medication])),
+    [medications],
+  );
+  const orderedMedications = medicationOrder
+    .map((id) => medicationById.get(id))
+    .filter((medication) => medication !== undefined);
+  const filteredMedications = orderedMedications.filter(
     (medication) =>
       medication.status === activeFilter &&
       matchesCareMember(medication.careMemberId),
+  );
+  const visibleMedications = isReordering
+    ? draftOrder
+        .map((id) => medicationById.get(id))
+        .filter((medication) => medication !== undefined)
+    : filteredMedications;
+
+  useEffect(() => {
+    if (
+      Platform.OS === "android" &&
+      UIManager.setLayoutAnimationEnabledExperimental
+    ) {
+      UIManager.setLayoutAnimationEnabledExperimental(true);
+    }
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (autoScrollTimer.current) clearInterval(autoScrollTimer.current);
+    },
+    [],
+  );
+
+  const updateDragPosition = useCallback(() => {
+    const drag = activeDrag.current;
+    if (!drag) return;
+
+    const effectiveTranslationY =
+      drag.rawTranslationY +
+      scrollOffset.current -
+      drag.startScrollOffset;
+    const currentY = layouts.current[drag.id]?.y ?? drag.startY;
+    dragTranslateY.setValue(
+      effectiveTranslationY + drag.startY - currentY,
+    );
+
+    const draggedCenter = drag.startY + drag.height / 2 + effectiveTranslationY;
+    const orderWithoutActive = draftOrderRef.current.filter(
+      (id) => id !== drag.id,
+    );
+    let targetIndex = orderWithoutActive.length;
+
+    for (let index = 0; index < orderWithoutActive.length; index += 1) {
+      const layout = layouts.current[orderWithoutActive[index]];
+
+      if (layout && draggedCenter < layout.y + layout.height / 2) {
+        targetIndex = index;
+        break;
+      }
+    }
+
+    const nextOrder = [...orderWithoutActive];
+    nextOrder.splice(targetIndex, 0, drag.id);
+
+    if (nextOrder.some((id, index) => id !== draftOrderRef.current[index])) {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      draftOrderRef.current = nextOrder;
+      setDraftOrder(nextOrder);
+    }
+  }, [dragTranslateY]);
+  updateDragPositionRef.current = updateDragPosition;
+
+  const stopAutoScroll = useCallback(() => {
+    autoScrollDirection.current = 0;
+
+    if (autoScrollTimer.current) {
+      clearInterval(autoScrollTimer.current);
+      autoScrollTimer.current = null;
+    }
+  }, []);
+
+  const startAutoScroll = useCallback(
+    (direction: -1 | 0 | 1) => {
+      if (direction === autoScrollDirection.current) return;
+      stopAutoScroll();
+      autoScrollDirection.current = direction;
+
+      if (direction === 0) return;
+
+      autoScrollTimer.current = setInterval(() => {
+        const maximumOffset = Math.max(
+          0,
+          contentHeight.current - viewportHeight.current,
+        );
+        const nextOffset = Math.max(
+          0,
+          Math.min(
+            maximumOffset,
+            scrollOffset.current + direction * autoScrollStep,
+          ),
+        );
+
+        if (nextOffset === scrollOffset.current) return;
+
+        scrollOffset.current = nextOffset;
+        scrollRef.current?.scrollTo({ animated: false, y: nextOffset });
+        updateDragPositionRef.current();
+      }, autoScrollIntervalMs);
+    },
+    [stopAutoScroll],
+  );
+
+  const handleMedicationLayout = useCallback(
+    (medicationId: number, event: LayoutChangeEvent) => {
+      const { height, y } = event.nativeEvent.layout;
+      layouts.current[medicationId] = { height, y };
+
+      if (activeDrag.current?.id === medicationId) {
+        updateDragPositionRef.current();
+      }
+    },
+    [],
+  );
+
+  const handleDragStart = useCallback(
+    (medicationId: number) => {
+      if (isSavingOrder.current) return;
+      const layout = layouts.current[medicationId];
+      if (!layout) return;
+
+      const nextOrder = filteredMedications.map(
+        (medication) => medication.id,
+      );
+      draftOrderRef.current = nextOrder;
+      setDraftOrder(nextOrder);
+      setIsReordering(true);
+
+      dragTranslateY.stopAnimation();
+      dragTranslateY.setValue(0);
+      activeDrag.current = {
+        height: layout.height,
+        id: medicationId,
+        rawTranslationY: 0,
+        startScrollOffset: scrollOffset.current,
+        startY: layout.y,
+      };
+      setActiveMedicationId(medicationId);
+    },
+    [dragTranslateY, filteredMedications],
+  );
+
+  const persistVisibleOrder = useCallback(
+    async (nextVisibleOrder: number[]) => {
+      if (isSavingOrder.current) return;
+
+      isSavingOrder.current = true;
+      const visibleIdSet = new Set(nextVisibleOrder);
+      let nextVisibleIndex = 0;
+      const nextMedicationOrder = medicationOrder.map((id) =>
+        visibleIdSet.has(id) ? nextVisibleOrder[nextVisibleIndex++] : id,
+      );
+
+      try {
+        await persistOrder(nextMedicationOrder);
+        void Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Success,
+        ).catch(() => undefined);
+      } catch {
+        showToast("Unable to save the medication order.", "error");
+      } finally {
+        isSavingOrder.current = false;
+        setIsReordering(false);
+      }
+    },
+    [medicationOrder, persistOrder, showToast],
+  );
+
+  const handleDragMove = useCallback(
+    (medicationId: number, translationY: number, screenY: number) => {
+      const drag = activeDrag.current;
+      if (!drag || drag.id !== medicationId) return;
+
+      drag.rawTranslationY = translationY;
+      updateDragPositionRef.current();
+
+      const screenHeight = Dimensions.get("window").height;
+      startAutoScroll(
+        screenY < topAutoScrollBoundary
+          ? -1
+          : screenY > screenHeight - bottomAutoScrollBoundary
+            ? 1
+            : 0,
+      );
+    },
+    [startAutoScroll],
+  );
+
+  const handleDragEnd = useCallback(
+    (medicationId: number) => {
+      if (activeDrag.current?.id !== medicationId) return;
+
+      activeDrag.current = null;
+      stopAutoScroll();
+      Animated.spring(dragTranslateY, {
+        damping: 22,
+        mass: 0.8,
+        stiffness: 240,
+        toValue: 0,
+        useNativeDriver: true,
+      }).start(() => setActiveMedicationId(null));
+      void persistVisibleOrder([...draftOrderRef.current]);
+    },
+    [dragTranslateY, persistVisibleOrder, stopAutoScroll],
+  );
+
+  const moveMedicationBy = useCallback(
+    (medicationId: number, direction: -1 | 1) => {
+      const currentOrder = isReordering
+        ? draftOrderRef.current
+        : filteredMedications.map((medication) => medication.id);
+      const currentIndex = currentOrder.indexOf(medicationId);
+      const nextIndex = currentIndex + direction;
+
+      if (
+        currentIndex < 0 ||
+        nextIndex < 0 ||
+        nextIndex >= currentOrder.length
+      ) {
+        return;
+      }
+
+      const nextOrder = [...currentOrder];
+      [nextOrder[currentIndex], nextOrder[nextIndex]] = [
+        nextOrder[nextIndex],
+        nextOrder[currentIndex],
+      ];
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      draftOrderRef.current = nextOrder;
+      setDraftOrder(nextOrder);
+      setIsReordering(true);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      void persistVisibleOrder(nextOrder);
+    },
+    [filteredMedications, isReordering, persistVisibleOrder],
+  );
+
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        activeDrag.current = null;
+        stopAutoScroll();
+        dragTranslateY.setValue(0);
+        setActiveMedicationId(null);
+        setIsReordering(false);
+      },
+      [dragTranslateY, stopAutoScroll],
+    ),
   );
 
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView
         contentContainerStyle={styles.content}
+        onContentSizeChange={(_, height) => {
+          contentHeight.current = height;
+        }}
+        onLayout={(event) => {
+          viewportHeight.current = event.nativeEvent.layout.height;
+        }}
+        onScroll={(event) => {
+          scrollOffset.current = event.nativeEvent.contentOffset.y;
+        }}
         ref={scrollRef}
+        scrollEnabled={!activeMedicationId}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerRow}>
@@ -65,21 +380,35 @@ export default function MedicationsScreen() {
           <HapticButton
             accessibilityLabel="Add medication"
             accessibilityRole="button"
+            disabled={isReordering}
             onPress={() => router.push("/addition/medication")}
-            style={styles.addButton}
+            style={[
+              styles.addButton,
+              isReordering ? styles.disabledButton : null,
+            ]}
           >
             <Text style={styles.addButtonText}>+</Text>
           </HapticButton>
         </View>
 
-        <View accessibilityRole="radiogroup" style={styles.filterRow}>
+        <View
+          accessibilityRole="radiogroup"
+          style={[
+            styles.filterRow,
+            isReordering ? styles.disabledControls : null,
+          ]}
+        >
           {statusFilters.map((filter) => {
             const isActive = activeFilter === filter.value;
 
             return (
               <HapticButton
                 accessibilityRole="radio"
-                accessibilityState={{ selected: isActive }}
+                accessibilityState={{
+                  disabled: isReordering,
+                  selected: isActive,
+                }}
+                disabled={isReordering}
                 key={filter.value}
                 onPress={() => setActiveFilter(filter.value)}
                 style={[
@@ -100,7 +429,7 @@ export default function MedicationsScreen() {
           })}
         </View>
 
-        {isLoading ? (
+        {isLoading || isOrderLoading ? (
           <View style={styles.statusContainer}>
             <ActivityIndicator color={colors.secondary} />
             <Text style={styles.statusText}>Loading medications...</Text>
@@ -120,24 +449,56 @@ export default function MedicationsScreen() {
           </View>
         ) : null}
 
-        {!isLoading && !error && visibleMedications.length > 0 ? (
+        {!isLoading &&
+        !isOrderLoading &&
+        !error &&
+        visibleMedications.length > 0 ? (
           <View style={styles.list}>
-            {visibleMedications.map((medication) => (
-              <MedicationCard
-                key={medication.id}
-                medication={medication}
-                onPress={() =>
-                  router.push(
-                    `/medications/${medication.id}` as Href,
-                  )
-                }
-                ownerName={user?.firstName || "Account owner"}
-              />
-            ))}
+            {visibleMedications.map((medication) => {
+              const canReorder = filteredMedications.length > 1;
+              const card = (
+                <MedicationCard
+                  hasReorderHandle={canReorder}
+                  medication={medication}
+                  onPress={
+                    isReordering
+                      ? undefined
+                      : () =>
+                          router.push(
+                            `/medications/${medication.id}` as Href,
+                          )
+                  }
+                  ownerName={user?.firstName || "Account owner"}
+                />
+              );
+
+              return canReorder ? (
+                <ReorderableMedicationCard
+                  active={activeMedicationId === medication.id}
+                  key={medication.id}
+                  medicationId={medication.id}
+                  medicationName={medication.name}
+                  onDragEnd={handleDragEnd}
+                  onDragMove={handleDragMove}
+                  onDragStart={handleDragStart}
+                  onLayout={handleMedicationLayout}
+                  onMoveDown={(id) => moveMedicationBy(id, 1)}
+                  onMoveUp={(id) => moveMedicationBy(id, -1)}
+                  translateY={dragTranslateY}
+                >
+                  {card}
+                </ReorderableMedicationCard>
+              ) : (
+                <View key={medication.id}>{card}</View>
+              );
+            })}
           </View>
         ) : null}
 
-        {!isLoading && !error && visibleMedications.length === 0 ? (
+        {!isLoading &&
+        !isOrderLoading &&
+        !error &&
+        visibleMedications.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyTitle}>
               No {activeFilter} medications
@@ -355,4 +716,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
+  disabledButton: { opacity: 0.5 },
+  disabledControls: { opacity: 0.72 },
 });
