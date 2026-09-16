@@ -19,7 +19,7 @@ export default function RootLayout() {
               <CareScopeProvider>
               <TabPreferencesProvider>
                   <MedicationLogProvider>
-                    <Stack />
+                    <Stack screenOptions={{ headerShown: false }} />
                   </MedicationLogProvider>
               </TabPreferencesProvider>
               </CareScopeProvider>

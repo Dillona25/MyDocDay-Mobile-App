@@ -17,7 +17,7 @@ export default function AuthLayout() {
     return <Redirect href="/dashboard" />;
   }
 
-  return <Stack />;
+  return <Stack screenOptions={{ headerShown: false }} />;
 }
 
 const styles = StyleSheet.create({

@@ -1,14 +1,21 @@
 {
   "expo": {
-    "name": "MyDocDayApp",
-    "slug": "MyDocDayApp",
+    "name": "MyDocDay",
+    "slug": "mydocday",
+    "owner": "mydocday",
+    "description": "Stay on track with appointments, medications, reminders, and the next steps in your care—for yourself and the people you support.",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mydocdayapp",
+    "scheme": "mydocday",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "bundleIdentifier": "com.mydocday.app",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -59,6 +66,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ebe5ff43-4e94-41b2-a3b9-c01d0525e845"
+      }
     }
   }
 }
