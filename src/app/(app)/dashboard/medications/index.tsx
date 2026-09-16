@@ -361,21 +361,7 @@ export default function MedicationsScreen() {
       >
         <View style={styles.headerRow}>
           <View style={styles.headerCopy}>
-            <Text style={styles.eyebrow}>Medications</Text>
             <Text style={styles.title}>Your Medications</Text>
-            <Text style={styles.description}>
-              <Text
-                accessibilityRole="link"
-                onPress={() =>
-                  scrollRef.current?.scrollToEnd({ animated: true })
-                }
-                style={styles.descriptionLink}
-              >
-                Medical information:
-              </Text>{" "}
-              Keep the medication details and schedules you entered in one
-              organized place.
-            </Text>
           </View>
           <HapticButton
             accessibilityLabel="Add medication"
@@ -503,18 +489,10 @@ export default function MedicationsScreen() {
             <Text style={styles.emptyTitle}>
               No {activeFilter} medications
             </Text>
-            <Text style={styles.emptyText}>
-              {activeFilter === "active"
-                ? "Use the + button to add a medication and the reminder cadence you choose."
-                : `Medications marked ${activeFilter} will appear here.`}
-            </Text>
           </View>
         ) : null}
 
-        <View
-          nativeID="medication-information"
-          style={styles.informationSection}
-        >
+        <View style={styles.informationSection}>
           <Text style={styles.informationEyebrow}>Important information</Text>
           <Text style={styles.informationTitle}>
             Your entries, not medical advice
@@ -543,21 +521,13 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
   },
   headerRow: {
-    alignItems: "flex-start",
+    alignItems: "center",
     flexDirection: "row",
     gap: 14,
   },
   headerCopy: {
     flex: 1,
-    gap: 7,
     minWidth: 0,
-  },
-  eyebrow: {
-    color: colors.secondary,
-    fontFamily: fonts.heading,
-    fontSize: 14,
-    fontWeight: fontWeights.bold,
-    textTransform: "uppercase",
   },
   title: {
     color: colors.primary,
@@ -566,23 +536,12 @@ const styles = StyleSheet.create({
     fontWeight: fontWeights.bold,
     lineHeight: 36,
   },
-  description: {
-    color: "#536173",
-    fontFamily: fonts.body,
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  descriptionLink: {
-    color: colors.primary,
-    fontWeight: fontWeights.bold,
-  },
   addButton: {
     alignItems: "center",
     backgroundColor: colors.primary,
     borderRadius: 22,
     height: 44,
     justifyContent: "center",
-    marginTop: 24,
     width: 44,
   },
   addButtonText: {
@@ -679,14 +638,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: 18,
     fontWeight: fontWeights.semibold,
-    textAlign: "center",
-  },
-  emptyText: {
-    color: "#536173",
-    fontFamily: fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 6,
     textAlign: "center",
   },
   informationSection: {

@@ -487,7 +487,6 @@ export function AddMedicationForm({
       {stepIndex === 1 ? (
         <View style={styles.stepContent}>
           <StepHeading
-            description="Enter the name exactly as you want it to appear in MyDocDay reminders."
             title="Medication details"
           />
           <View style={styles.fieldGroup}>
@@ -1107,13 +1106,15 @@ function StepHeading({
   description,
   title,
 }: {
-  description: string;
+  description?: string;
   title: string;
 }) {
   return (
     <View style={styles.stepHeading}>
       <Text style={styles.stepTitle}>{title}</Text>
-      <Text style={styles.stepDescription}>{description}</Text>
+      {description ? (
+        <Text style={styles.stepDescription}>{description}</Text>
+      ) : null}
     </View>
   );
 }
