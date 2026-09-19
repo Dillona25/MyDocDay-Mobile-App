@@ -1,4 +1,5 @@
 import { formatMedicationSchedule } from "@/components/medications/medication-display";
+import { MedicationEndDateNotice } from "@/components/medications/medication-end-date-notice";
 import { borderPrimary } from "@/theme/borders";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
@@ -55,6 +56,8 @@ export function MedicationCard({
       <Text style={styles.schedule}>
         {formatMedicationSchedule(medication.schedule, medication.startDate)}
       </Text>
+
+      <MedicationEndDateNotice medication={medication} />
 
       <View style={styles.metadataRow}>
         <View

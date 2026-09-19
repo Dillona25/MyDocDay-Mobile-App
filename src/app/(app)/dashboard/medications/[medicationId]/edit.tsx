@@ -102,7 +102,7 @@ export default function EditMedicationScreen() {
           <Text style={styles.eyebrow}>Medications</Text>
           <Text style={styles.title}>Edit Medication</Text>
           <Text style={styles.description}>
-            Update the information and reminder schedule you entered for {" "}
+            Update the information and schedule you entered for {" "}
             {medication.name}.
           </Text>
         </View>

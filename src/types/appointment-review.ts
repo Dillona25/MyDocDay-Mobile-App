@@ -9,6 +9,7 @@ export type AppointmentReviewOutcome = "held" | "cancelled" | "rescheduled";
 export type AppointmentReview = {
   id: number;
   appointmentId: number;
+  providerId: number | null;
   title: string;
   date: string;
   startTime: string;
@@ -25,17 +26,19 @@ export type AppointmentReviewActionInput = {
   dueDate: string;
 };
 
-export type ReplacementAppointmentInput = {
+export type ReviewAppointmentInput = {
   date: string;
   startTime: string;
   timezone: string;
+  providerVisitWindowDate?: string | null;
 };
 
 export type CompleteAppointmentReviewInput = {
   appointmentId: number;
   outcome: AppointmentReviewOutcome;
   actions: AppointmentReviewActionInput[];
-  replacementAppointment?: ReplacementAppointmentInput;
+  replacementAppointment?: ReviewAppointmentInput;
+  nextAppointment?: ReviewAppointmentInput;
 };
 
 export type CompleteAppointmentReviewResponse = {
@@ -47,5 +50,6 @@ export type CompleteAppointmentReviewResponse = {
     reviewedAt: string;
     createdTaskIds: number[];
     replacementAppointmentId: number | null;
+    followUpAppointmentId: number | null;
   };
 };

@@ -27,7 +27,10 @@ import {
   textInput,
 } from "@/theme/forms";
 import type { AppointmentFormData } from "@/types/appointment-form";
-import type { Provider } from "@/types/provider";
+import {
+  formatVisitWindowMonth,
+  getAdjacentVisitWindowDate,
+} from "@/utils/provider-visit-window";
 import { waitForToastPresentation } from "@/utils/navigation-feedback";
 import { formatProviderLocation } from "@/api/providers/provider-location";
 import DateTimePicker, {
@@ -155,7 +158,7 @@ function createInitialAppointmentFormData(
     location: "",
     providerVisitWindowResponse: "",
     providerVisitWindowDate: null,
-    recurrenceStatus: "",
+    recurrenceStatus: "unsure",
     recurrencePattern: "",
     recurrenceIntervalValue: "6",
     recurrenceIntervalUnit: "months",
@@ -412,20 +415,7 @@ export default function AddAppointmentForm({
             normalizedFormData.providerVisitWindowResponse === "covers"
               ? normalizedFormData.providerVisitWindowDate
               : null,
-          recurrenceStatus: normalizedFormData.recurrenceStatus || "unsure",
-          recurrence:
-            normalizedFormData.recurrenceStatus === "recurring"
-              ? {
-                  intervalValue: Number(
-                    normalizedFormData.recurrenceIntervalValue,
-                  ),
-                  intervalUnit:
-                    normalizedFormData.recurrenceIntervalUnit,
-                  reminderLeadDays: Number(
-                    normalizedFormData.recurrenceReminderLeadDays,
-                  ),
-                }
-              : undefined,
+          recurrenceStatus: "unsure",
         },
         token,
       ]);
@@ -868,7 +858,7 @@ export default function AddAppointmentForm({
         </View>
       ) : null}
 
-      <View style={styles.recurrenceSection}>
+      {mode === "edit" && <View style={styles.recurrenceSection}>
         <View style={styles.recurrenceHeader}>
           <Text style={styles.recurrenceEyebrow}>Ongoing care</Text>
           <Text style={styles.recurrenceDescription}>
@@ -1104,7 +1094,7 @@ export default function AddAppointmentForm({
             />
           </View>
         ) : null}
-      </View>
+      </View>}
 
       <HapticButton
         disabled={!isValid || isSubmitting}
@@ -1404,66 +1394,6 @@ function normalizeAppointmentFormData(
     recurrenceIntervalUnit: formData.recurrenceIntervalUnit,
     recurrenceReminderLeadDays: formData.recurrenceReminderLeadDays,
   };
-}
-
-function getAdjacentVisitWindowDate(
-  provider: Provider | undefined,
-  appointmentDate: string,
-  existingWindowDate: string | null | undefined,
-  careMemberId: string,
-): string | null {
-  if (appointmentDate.slice(0, 10) < formatDateForApi(new Date())) return null;
-
-  const selectedSchedule = provider?.visitSchedules.find(
-    (schedule) =>
-      schedule.careMemberId ===
-        (careMemberId === "self" ? null : Number(careMemberId)) &&
-      schedule.isEnabled,
-  );
-
-  if (!selectedSchedule) return null;
-
-  if (
-    existingWindowDate &&
-    areAdjacentCalendarMonths(appointmentDate, existingWindowDate)
-  ) {
-    return existingWindowDate;
-  }
-
-  if (
-    selectedSchedule.nextVisitDueDate &&
-    areAdjacentCalendarMonths(appointmentDate, selectedSchedule.nextVisitDueDate)
-  ) {
-    return selectedSchedule.nextVisitDueDate;
-  }
-
-  const [appointmentYear] = appointmentDate.slice(0, 7).split("-").map(Number);
-  const adjacentWindows = selectedSchedule.annualMonths.flatMap((month) =>
-    [appointmentYear - 1, appointmentYear, appointmentYear + 1]
-      .map((year) => `${year}-${String(month).padStart(2, "0")}-15`)
-      .filter((date) => areAdjacentCalendarMonths(appointmentDate, date)),
-  );
-
-  return adjacentWindows.length === 1 ? adjacentWindows[0] : null;
-}
-
-function areAdjacentCalendarMonths(left: string, right: string): boolean {
-  const [leftYear, leftMonth] = left.slice(0, 7).split("-").map(Number);
-  const [rightYear, rightMonth] = right.slice(0, 7).split("-").map(Number);
-
-  if (!leftYear || !leftMonth || !rightYear || !rightMonth) return false;
-
-  return Math.abs(leftYear * 12 + leftMonth - (rightYear * 12 + rightMonth)) === 1;
-}
-
-function formatVisitWindowMonth(date: string): string {
-  const [year, month] = date.slice(0, 7).split("-").map(Number);
-
-  return new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
 const styles = StyleSheet.create({

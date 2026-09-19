@@ -1,4 +1,5 @@
 import { HapticButton } from "@/components/common/HapticButton";
+import { CareScopeNotice } from "@/components/family/care-scope-notice";
 import { CareTaskCard } from "@/components/reminders/care-task-card";
 import {
   getCareTaskDisplayItems,
@@ -31,6 +32,13 @@ import {
 } from "react-native";
 
 type TaskView = "open" | "completed";
+const dueSoonDays = 30;
+type TaskGroup = {
+  key: string;
+  title: string;
+  description?: string;
+  items: CareTaskDisplayItem[];
+};
 
 function getCompletedLabel(completedAt: string | null) {
   if (!completedAt) {
@@ -41,6 +49,35 @@ function getCompletedLabel(completedAt: string | null) {
     month: "short",
     day: "numeric",
   }).format(new Date(completedAt))}`;
+}
+
+function groupLaterTasksByMonth(items: CareTaskDisplayItem[]) {
+  const months = new Map<string, CareTaskDisplayItem[]>();
+
+  for (const item of items) {
+    const dueDate = item.primaryTask.dueDate;
+    if (getDaysUntilDue(dueDate) <= dueSoonDays) continue;
+
+    const monthKey = dueDate.slice(0, 7);
+    const monthItems = months.get(monthKey) ?? [];
+    monthItems.push(item);
+    months.set(monthKey, monthItems);
+  }
+
+  return [...months.entries()]
+    .sort(([firstMonth], [secondMonth]) => firstMonth.localeCompare(secondMonth))
+    .map(([monthKey, monthItems]) => {
+      const [year, month] = monthKey.split("-").map(Number);
+
+      return {
+        key: monthKey,
+        title: new Date(year, month - 1, 1).toLocaleDateString(undefined, {
+          month: "long",
+          year: "numeric",
+        }),
+        items: monthItems,
+      };
+    });
 }
 
 export default function RemindersScreen() {
@@ -64,7 +101,7 @@ export default function RemindersScreen() {
   );
   const taskItems =
     taskView === "open" ? openTaskItems : completedTaskItems;
-  const taskGroups =
+  const taskGroups: TaskGroup[] =
     taskView === "completed"
       ? [
           {
@@ -78,29 +115,12 @@ export default function RemindersScreen() {
           {
             key: "due-soon",
             title: "Due Soon",
-            description: "Due within the next 7 days",
+            description: "Due within 30 days",
             items: openTaskItems.filter(
-              (item) => getDaysUntilDue(item.primaryTask.dueDate) <= 7,
+              (item) => getDaysUntilDue(item.primaryTask.dueDate) <= dueSoonDays,
             ),
           },
-          {
-            key: "coming-up",
-            title: "Coming Up",
-            description: "Due in 8-59 days",
-            items: openTaskItems.filter((item) => {
-              const daysUntilDue = getDaysUntilDue(item.primaryTask.dueDate);
-
-              return daysUntilDue > 7 && daysUntilDue < 60;
-            }),
-          },
-          {
-            key: "later",
-            title: "Due Later",
-            description: "Due in 60 days or more",
-            items: openTaskItems.filter(
-              (item) => getDaysUntilDue(item.primaryTask.dueDate) >= 60,
-            ),
-          },
+          ...groupLaterTasksByMonth(openTaskItems),
         ];
 
   async function completeReminder(task: CareTask) {
@@ -142,6 +162,8 @@ export default function RemindersScreen() {
             Keep every upcoming health reminder visible in one place.
           </Text>
         </View>
+
+        <CareScopeNotice />
 
         <View accessibilityRole="tablist" style={styles.filterRow}>
           {(["open", "completed"] as const).map((view) => {
@@ -204,9 +226,11 @@ export default function RemindersScreen() {
                       <View style={styles.timelineHeader}>
                         <View style={styles.timelineHeadingGroup}>
                           <Text style={styles.timelineTitle}>{group.title}</Text>
-                          <Text style={styles.timelineDescription}>
-                            {group.description}
-                          </Text>
+                          {group.description ? (
+                            <Text style={styles.timelineDescription}>
+                              {group.description}
+                            </Text>
+                          ) : null}
                         </View>
                       </View>
 

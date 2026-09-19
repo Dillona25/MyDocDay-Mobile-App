@@ -1,4 +1,5 @@
 import { signInUser } from "@/api/auth/sign-in";
+import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { useAuth } from "@/store/auth/AuthContext";
 import {
@@ -72,6 +73,9 @@ export default function SignInScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
+      <View style={styles.backRow}>
+        <BackButton href="/welcome" />
+      </View>
       <ScrollView
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}
@@ -204,6 +208,10 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: "#f4f7fa",
+  },
+  backRow: {
+    paddingHorizontal: 24,
+    paddingTop: 12,
   },
   content: {
     flexGrow: 1,

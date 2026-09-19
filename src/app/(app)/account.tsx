@@ -1,4 +1,5 @@
 import { getUserProfileImageSource } from "@/api/users/profile";
+import { LogoutConfirmationModal } from "@/components/account/logout-confirmation-modal";
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { useAuth } from "@/store/auth/AuthContext";
@@ -8,6 +9,7 @@ import Constants from "expo-constants";
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { useState } from "react";
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 
 type AccountItem = {
@@ -34,7 +36,7 @@ const accountItems: AccountItem[] = [
   },
   {
     label: "Settings",
-    description: "Notifications and app preferences",
+    description: "App preferences and privacy",
     icon: require("../../assets/gear-solid-full.svg"),
     route: "/settings" as Href,
   },
@@ -67,7 +69,7 @@ const supportItems: AccountItem[] = [
   },
   {
     label: "Contact",
-    description: "Support, feedback, and account access help",
+    description: "Support and feedback",
     route: "/contact" as Href,
   },
 ];
@@ -78,6 +80,7 @@ function getInitials(firstName?: string, lastName?: string) {
 
 export default function AccountScreen() {
   const { signOut, token, user } = useAuth();
+  const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
   const location = [user?.city, user?.state].filter(Boolean).join(", ");
   const appVersion = Constants.expoConfig?.version ?? "1.0.0";
@@ -130,7 +133,7 @@ export default function AccountScreen() {
 
         <HapticButton
           accessibilityRole="button"
-          onPress={signOut}
+          onPress={() => setLogoutModalVisible(true)}
           style={styles.logoutButton}
         >
           <Text style={styles.logoutText}>Log out</Text>
@@ -138,6 +141,11 @@ export default function AccountScreen() {
 
         <Text style={styles.versionText}>MyDocDay {appVersion}</Text>
       </ScrollView>
+      <LogoutConfirmationModal
+        onClose={() => setLogoutModalVisible(false)}
+        onConfirm={() => void signOut()}
+        visible={logoutModalVisible}
+      />
     </SafeAreaView>
   );
 }

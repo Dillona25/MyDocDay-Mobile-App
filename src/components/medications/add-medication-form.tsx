@@ -2,6 +2,7 @@ import { HapticButton } from "@/components/common/HapticButton";
 import { DateTimePickerModal } from "@/components/common/DateTimePickerModal";
 import { PickerModal } from "@/components/common/PickerModal";
 import { CarePersonSelector } from "@/components/family/care-person-selector";
+import { showNotificationsUi } from "@/config/launch-features";
 import {
   formatMedicationSchedule,
   formatMedicationTime,
@@ -71,13 +72,13 @@ const cadenceOptions: {
     value: "interval",
   },
   {
-    description: "Keep it listed without a scheduled reminder.",
+    description: "Keep it listed without a set schedule.",
     label: "As needed",
     value: "as_needed",
   },
   {
-    description: "Record it without setting up reminders.",
-    label: "No scheduled reminders",
+    description: "Record it without a set schedule.",
+    label: "No set schedule",
     value: "none",
   },
 ];
@@ -276,7 +277,7 @@ export function AddMedicationForm({
   const hasValidIntervalStart =
     cadenceType !== "interval" || Boolean(startDate);
   const hasValidReminderTimes =
-    !supportsReminderTimes || reminderTimes.length > 0;
+    !showNotificationsUi || !supportsReminderTimes || reminderTimes.length > 0;
   const hasValidSchedule =
     Boolean(cadenceType) &&
     hasValidInterval &&
@@ -352,7 +353,12 @@ export function AddMedicationForm({
       return false;
     }
 
-    if (stepIndex === 2 && supportsReminderTimes && reminderTimes.length === 0) {
+    if (
+      stepIndex === 2 &&
+      showNotificationsUi &&
+      supportsReminderTimes &&
+      reminderTimes.length === 0
+    ) {
       setCadenceError("Add at least one reminder time.");
       return false;
     }
@@ -452,7 +458,7 @@ export function AddMedicationForm({
       {stepIndex === 0 ? (
         <View style={styles.stepContent}>
           <StepHeading
-            description="Medication records belong to one person so reminders stay correctly organized."
+            description="Medication records belong to one person so their care information stays organized."
             title="Who is this medication for?"
           />
           <View style={styles.safetyNotice}>
@@ -487,7 +493,6 @@ export function AddMedicationForm({
       {stepIndex === 1 ? (
         <View style={styles.stepContent}>
           <StepHeading
-            description="Enter the name exactly as you want it to appear in MyDocDay reminders."
             title="Medication details"
           />
           <View style={styles.fieldGroup}>
@@ -645,8 +650,8 @@ export function AddMedicationForm({
       {stepIndex === 2 ? (
         <View style={styles.stepContent}>
           <StepHeading
-            description="Choose the days and times when you want MyDocDay to send reminders."
-            title="Schedule & reminders"
+            description="Record the schedule you want to keep with this medication."
+            title="Schedule"
           />
           <View accessibilityRole="radiogroup" style={styles.cadenceList}>
             {cadenceOptions.map((option) => {
@@ -741,7 +746,7 @@ export function AddMedicationForm({
               <Text style={styles.fieldLabel}>Repeat every</Text>
               <View style={styles.intervalRow}>
                 <TextInput
-                  accessibilityLabel="Number of days between medication reminders"
+                  accessibilityLabel="Number of days in medication schedule"
                   keyboardType="number-pad"
                   maxLength={5}
                   onChangeText={(value) => {
@@ -767,7 +772,7 @@ export function AddMedicationForm({
             </View>
           ) : null}
 
-          {supportsReminderTimes ? (
+          {showNotificationsUi && supportsReminderTimes ? (
             <View style={styles.scheduleDetails}>
               <View style={styles.reminderHeading}>
                 <View style={styles.reminderHeadingCopy}>
@@ -841,8 +846,7 @@ export function AddMedicationForm({
 
           {cadenceType === "as_needed" || cadenceType === "none" ? (
             <Text style={styles.helperText}>
-              This medication will remain in the medication list without
-              scheduled reminder times.
+              This medication will remain in your list without a set schedule.
             </Text>
           ) : null}
 
@@ -855,7 +859,7 @@ export function AddMedicationForm({
       {stepIndex === 3 && schedule ? (
         <View style={styles.stepContent}>
           <StepHeading
-            description="Confirm the person, medication information, and reminder schedule you entered."
+            description="Confirm the person, medication information, and schedule you entered."
             title="Review medication"
           />
           <View style={styles.reviewCard}>
@@ -894,20 +898,22 @@ export function AddMedicationForm({
               <ReviewRow label="Notes" value={notes.trim()} />
             ) : null}
           </View>
-          <View style={styles.confirmationNotice}>
-            <Text style={styles.confirmationTitle}>
-              {schedule.reminderTimes.length > 0
-                ? "Reminders will follow this schedule"
-                : "No scheduled reminders"}
-            </Text>
-            <Text style={styles.confirmationText}>
-              {schedule.reminderTimes.length > 0
-                ? `MyDocDay will remind you about ${
-                    selectedCareMember ? `${personName}'s ` : "your "
-                  }${name.trim()} according to the schedule above.`
-                : "MyDocDay will keep this medication in your list without creating scheduled reminders."}
-            </Text>
-          </View>
+          {showNotificationsUi ? (
+            <View style={styles.confirmationNotice}>
+              <Text style={styles.confirmationTitle}>
+                {schedule.reminderTimes.length > 0
+                  ? "Reminders will follow this schedule"
+                  : "No scheduled reminders"}
+              </Text>
+              <Text style={styles.confirmationText}>
+                {schedule.reminderTimes.length > 0
+                  ? `MyDocDay will remind you about ${
+                      selectedCareMember ? `${personName}'s ` : "your "
+                    }${name.trim()} according to the schedule above.`
+                  : "MyDocDay will keep this medication in your list without creating scheduled reminders."}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.safetyNotice}>
             <Text style={styles.safetyTitle}>Your schedule, your instructions</Text>
             <Text style={styles.safetyText}>
@@ -993,7 +999,7 @@ export function AddMedicationForm({
             ? parseTimeValue(reminderTimes[activeReminderIndex])
             : new Date()
         }
-        visible={activeReminderIndex !== null}
+        visible={showNotificationsUi && activeReminderIndex !== null}
       />
 
       <View style={styles.actions}>
@@ -1084,9 +1090,12 @@ function buildMedicationPayload({
     ? []
     : schedule.cadenceType === "as_needed"
       ? [commonSchedule]
-      : schedule.reminderTimes.map((reminderTime) => ({
+      : (schedule.reminderTimes.length > 0
+          ? schedule.reminderTimes
+          : [null]
+        ).map((reminderTime) => ({
           ...commonSchedule,
-          reminderTime,
+          ...(reminderTime ? { reminderTime } : {}),
         }));
 
   return {
@@ -1107,13 +1116,15 @@ function StepHeading({
   description,
   title,
 }: {
-  description: string;
+  description?: string;
   title: string;
 }) {
   return (
     <View style={styles.stepHeading}>
       <Text style={styles.stepTitle}>{title}</Text>
-      <Text style={styles.stepDescription}>{description}</Text>
+      {description ? (
+        <Text style={styles.stepDescription}>{description}</Text>
+      ) : null}
     </View>
   );
 }

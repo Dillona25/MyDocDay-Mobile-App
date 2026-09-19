@@ -7,6 +7,7 @@ import {
 } from "@/components/appointments/appointment-review-assignee";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
 import { useCompleteAppointmentReview } from "@/hooks/useCompleteAppointmentReview";
+import { useProviders } from "@/hooks/useProviders";
 import { useToast } from "@/store/ToastContext";
 import { useAuth } from "@/store/auth/AuthContext";
 import { buttonDisabled } from "@/theme/buttons";
@@ -17,6 +18,10 @@ import type {
   AppointmentReviewOutcome,
 } from "@/types/appointment-review";
 import { waitForToastPresentation } from "@/utils/navigation-feedback";
+import {
+  formatVisitWindowMonth,
+  getAdjacentVisitWindowDate,
+} from "@/utils/provider-visit-window";
 import DateTimePicker, {
   DateTimePickerAndroid,
   type DateTimePickerEvent,
@@ -37,7 +42,9 @@ import {
 
 type ActionDraft = AppointmentReviewActionInput & { id: string };
 type FollowUpChoice = "none" | "actions" | null;
-type ReplacementPicker = "date" | "time" | null;
+type NextAppointmentChoice = "scheduled" | "not_scheduled" | "not_needed" | null;
+type VisitWindowResponse = "covers" | "separate" | null;
+type AppointmentPicker = "date" | "time" | null;
 
 const outcomeOptions: {
   label: string;
@@ -90,7 +97,7 @@ function formatDisplayTime(value: Date) {
   });
 }
 
-function createInitialReplacementDate() {
+function createInitialAppointmentDate() {
   const date = new Date();
   date.setDate(date.getDate() + 1);
   return date;
@@ -125,21 +132,26 @@ export default function AppointmentReviewScreen() {
   const numericAppointmentId = Number(appointmentId);
   const { reviews, isLoading, error } = useAppointmentReviews();
   const completeReviewMutation = useCompleteAppointmentReview();
+  const { providers, isLoading: areProvidersLoading } = useProviders();
   const { token, user } = useAuth();
   const { showToast } = useToast();
   const [outcome, setOutcome] = useState<AppointmentReviewOutcome | null>(null);
   const [followUpChoice, setFollowUpChoice] =
     useState<FollowUpChoice>(null);
+  const [nextAppointmentChoice, setNextAppointmentChoice] =
+    useState<NextAppointmentChoice>(null);
   const [actions, setActions] = useState<ActionDraft[]>([]);
   const [activeDateActionId, setActiveDateActionId] = useState<string | null>(
     null,
   );
-  const [replacementDate, setReplacementDate] = useState(
-    createInitialReplacementDate,
+  const [scheduledDate, setScheduledDate] = useState(
+    createInitialAppointmentDate,
   );
-  const [replacementTime, setReplacementTime] = useState(() => new Date());
-  const [replacementPicker, setReplacementPicker] =
-    useState<ReplacementPicker>(null);
+  const [scheduledTime, setScheduledTime] = useState(() => new Date());
+  const [appointmentPicker, setAppointmentPicker] =
+    useState<AppointmentPicker>(null);
+  const [visitWindowResponse, setVisitWindowResponse] =
+    useState<VisitWindowResponse>(null);
   const review = reviews.find(
     (reviewItem) => reviewItem.appointmentId === numericAppointmentId,
   );
@@ -148,17 +160,36 @@ export default function AppointmentReviewScreen() {
     review?.careMemberName ?? null,
     user?.firstName,
   );
+  const selectedProvider = providers.find(
+    (provider) => provider.id === review?.providerId,
+  );
+  const willCreateAppointment =
+    outcome === "rescheduled" ||
+    (outcome === "held" && nextAppointmentChoice === "scheduled");
+  const adjacentVisitWindowDate =
+    review && willCreateAppointment
+      ? getAdjacentVisitWindowDate(
+          selectedProvider,
+          formatDateForApi(scheduledDate),
+          null,
+          review.careMemberId === null ? "self" : String(review.careMemberId),
+        )
+      : null;
+  const canChooseActions =
+    outcome !== null && (outcome !== "held" || nextAppointmentChoice !== null);
   const activeDateAction = actions.find(
     (action) => action.id === activeDateActionId,
   );
   const canSubmit = useMemo(() => {
     if (!outcome) return false;
+    if (outcome === "held" && !nextAppointmentChoice) return false;
     if (
-      outcome === "rescheduled" &&
-      !isFutureDateTime(replacementDate, replacementTime)
+      willCreateAppointment &&
+      !isFutureDateTime(scheduledDate, scheduledTime)
     ) {
       return false;
     }
+    if (adjacentVisitWindowDate && !visitWindowResponse) return false;
     if (!followUpChoice) return false;
     if (followUpChoice === "none") return true;
     return (
@@ -167,14 +198,39 @@ export default function AppointmentReviewScreen() {
         (action) => action.title.trim().length >= 2 && action.dueDate,
       )
     );
-  }, [actions, followUpChoice, outcome, replacementDate, replacementTime]);
+  }, [
+    actions,
+    adjacentVisitWindowDate,
+    followUpChoice,
+    nextAppointmentChoice,
+    outcome,
+    scheduledDate,
+    scheduledTime,
+    visitWindowResponse,
+    willCreateAppointment,
+  ]);
 
   function chooseOutcome(nextOutcome: AppointmentReviewOutcome) {
     setOutcome(nextOutcome);
+    setVisitWindowResponse(null);
 
     if (nextOutcome === "rescheduled" && review?.startTime) {
-      setReplacementTime(parseApiTime(review.startTime));
+      setScheduledTime(parseApiTime(review.startTime));
     }
+
+    if (nextOutcome !== "held") setNextAppointmentChoice(null);
+  }
+
+  function chooseNextAppointment(nextChoice: Exclude<NextAppointmentChoice, null>) {
+    setNextAppointmentChoice(nextChoice);
+    if (nextChoice === "scheduled" && review?.startTime) {
+      setScheduledTime(parseApiTime(review.startTime));
+    }
+  }
+
+  function updateScheduledDate(date: Date) {
+    setScheduledDate(date);
+    setVisitWindowResponse(null);
   }
 
   function chooseFollowUp(nextChoice: Exclude<FollowUpChoice, null>) {
@@ -216,8 +272,8 @@ export default function AppointmentReviewScreen() {
     setActiveDateActionId(action.id);
   }
 
-  function openReplacementPicker(mode: Exclude<ReplacementPicker, null>) {
-    const value = mode === "date" ? replacementDate : replacementTime;
+  function openAppointmentPicker(mode: Exclude<AppointmentPicker, null>) {
+    const value = mode === "date" ? scheduledDate : scheduledTime;
 
     if (Platform.OS === "android") {
       DateTimePickerAndroid.open({
@@ -228,22 +284,34 @@ export default function AppointmentReviewScreen() {
           if (event.type !== "set" || !date) return;
 
           if (mode === "date") {
-            setReplacementDate(date);
+            updateScheduledDate(date);
           } else {
-            setReplacementTime(date);
+            setScheduledTime(date);
           }
         },
       });
       return;
     }
 
-    setReplacementPicker(mode);
+    setAppointmentPicker(mode);
   }
 
   async function submitReview() {
     if (!token || !outcome || !canSubmit) return;
 
     try {
+      const scheduledAppointment = willCreateAppointment
+        ? {
+            date: formatDateForApi(scheduledDate),
+            startTime: formatTimeForApi(scheduledTime),
+            timezone:
+              Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+            providerVisitWindowDate:
+              visitWindowResponse === "covers"
+                ? adjacentVisitWindowDate
+                : null,
+          }
+        : undefined;
       const result = await completeReviewMutation.mutateAsync([
         {
           appointmentId: numericAppointmentId,
@@ -258,35 +326,39 @@ export default function AppointmentReviewScreen() {
               : [],
           replacementAppointment:
             outcome === "rescheduled"
-              ? {
-                  date: formatDateForApi(replacementDate),
-                  startTime: formatTimeForApi(replacementTime),
-                  timezone:
-                    Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-                }
+              ? scheduledAppointment
+              : undefined,
+          nextAppointment:
+            outcome === "held" && nextAppointmentChoice === "scheduled"
+              ? scheduledAppointment
               : undefined,
         },
         token,
       ]);
       const createdCount = result.review.createdTaskIds.length;
+      const createdAppointmentId =
+        result.review.followUpAppointmentId ??
+        result.review.replacementAppointmentId;
 
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(
-        result.review.replacementAppointmentId && createdCount > 0
-          ? `New appointment and ${createdCount} ${
+        createdAppointmentId && createdCount > 0
+          ? `Appointment and ${createdCount} ${
               createdCount === 1 ? "action" : "actions"
             } created`
-          : result.review.replacementAppointmentId
-            ? "New appointment created"
+          : createdAppointmentId
+            ? result.review.followUpAppointmentId
+              ? "Next appointment added"
+              : "New appointment created"
             : createdCount > 0
           ? `${createdCount} Health ${createdCount === 1 ? "Action" : "Actions"} added`
           : "Visit follow-up completed",
         "success",
       );
       await waitForToastPresentation();
-      if (result.review.replacementAppointmentId) {
+      if (createdAppointmentId) {
         router.replace(
-          `/appointments/${result.review.replacementAppointmentId}` as Href,
+          `/appointments/${createdAppointmentId}` as Href,
         );
       } else {
         router.dismissTo("/appointments/reviews" as Href);
@@ -302,7 +374,7 @@ export default function AppointmentReviewScreen() {
     }
   }
 
-  if (isLoading) {
+  if (isLoading || areProvidersLoading) {
     return (
       <SafeAreaView style={styles.screen}>
         <View style={styles.centeredState}>
@@ -344,32 +416,24 @@ export default function AppointmentReviewScreen() {
 
         <View style={styles.header}>
           <Text style={styles.eyebrow}>Visit follow-up</Text>
-          <Text style={styles.title}>{review.title}</Text>
-          <Text style={styles.visitMeta}>
-            {formatDisplayDate(review.date)}
-            {review.doctorName ? ` · ${review.doctorName}` : ""}
-          </Text>
-        </View>
-
-        <View style={styles.assigneeContext}>
           <AppointmentReviewAssignee
             careMemberId={review.careMemberId}
             careMemberName={review.careMemberName}
             ownerName={user?.firstName}
           />
-          <Text style={styles.assigneeContextText}>
-            This follow-up is for {assignee.name}. Any Health Actions or
-            replacement appointment created here will stay assigned to{" "}
-            {assignee.possessive} care.
+          <Text style={styles.title}>{review.title}</Text>
+          <Text style={styles.visitMeta}>
+            {formatDisplayDate(review.date)}
+            {review.doctorName ? ` · ${review.doctorName}` : ""}
+          </Text>
+          <Text style={styles.headerCopy}>
+            This helps MyDocDay close the visit and organize any next steps.
           </Text>
         </View>
 
         <View style={styles.questionSection}>
           <Text style={styles.questionTitle}>
             {`Did ${assignee.possessive} appointment happen?`}
-          </Text>
-          <Text style={styles.questionCopy}>
-            This helps MyDocDay close the visit and organize any next steps.
           </Text>
           <View style={styles.optionRow}>
             {outcomeOptions.map((option) => (
@@ -394,47 +458,136 @@ export default function AppointmentReviewScreen() {
           </View>
         </View>
 
-        {outcome === "rescheduled" ? (
+        {outcome === "held" ? (
           <View style={styles.questionSection}>
-            <Text style={styles.questionTitle}>When is the new appointment?</Text>
+            <Text style={styles.questionTitle}>
+              Was the next appointment scheduled?
+            </Text>
             <Text style={styles.questionCopy}>
-              We will keep this visit in history and create a new upcoming
-              appointment for {assignee.name} with the same provider and visit
-              details.
+              Add it while the visit details are fresh, or leave it for later.
+            </Text>
+            <View style={styles.followUpOptions}>
+              {[
+                { label: "Yes, add it", value: "scheduled" },
+                { label: "Not yet", value: "not_scheduled" },
+                { label: "No follow-up needed", value: "not_needed" },
+              ].map((option) => {
+                const isActive = nextAppointmentChoice === option.value;
+
+                return (
+                  <HapticButton
+                    key={option.value}
+                    onPress={() =>
+                      chooseNextAppointment(
+                        option.value as Exclude<NextAppointmentChoice, null>,
+                      )
+                    }
+                    style={[
+                      styles.followUpButton,
+                      isActive ? styles.followUpButtonActive : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.followUpText,
+                        isActive ? styles.followUpTextActive : null,
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                  </HapticButton>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        {willCreateAppointment ? (
+          <View style={styles.questionSection}>
+            <Text style={styles.questionTitle}>
+              {outcome === "rescheduled"
+                ? "When is the new appointment?"
+                : "When is the next appointment?"}
             </Text>
             <View style={styles.replacementFields}>
               <View style={styles.replacementField}>
-                <Text style={styles.label}>New date *</Text>
+                <Text style={styles.label}>
+                  {outcome === "rescheduled" ? "New date *" : "Next date *"}
+                </Text>
                 <HapticButton
-                  onPress={() => openReplacementPicker("date")}
+                  onPress={() => openAppointmentPicker("date")}
                   style={styles.dateButton}
                 >
                   <Text style={styles.dateButtonText}>
-                    {formatDisplayDate(formatDateForApi(replacementDate))}
+                    {formatDisplayDate(formatDateForApi(scheduledDate))}
                   </Text>
                 </HapticButton>
               </View>
               <View style={styles.replacementField}>
-                <Text style={styles.label}>New time *</Text>
+                <Text style={styles.label}>
+                  {outcome === "rescheduled" ? "New time *" : "Next time *"}
+                </Text>
                 <HapticButton
-                  onPress={() => openReplacementPicker("time")}
+                  onPress={() => openAppointmentPicker("time")}
                   style={styles.dateButton}
                 >
                   <Text style={styles.dateButtonText}>
-                    {formatDisplayTime(replacementTime)}
+                    {formatDisplayTime(scheduledTime)}
                   </Text>
                 </HapticButton>
               </View>
             </View>
-            {!isFutureDateTime(replacementDate, replacementTime) ? (
+            {!isFutureDateTime(scheduledDate, scheduledTime) ? (
               <Text style={styles.validationText}>
                 Choose a date and time in the future.
               </Text>
             ) : null}
+
+            {adjacentVisitWindowDate ? (
+              <View style={styles.visitWindowQuestion}>
+                <Text style={styles.label}>
+                  Does this count as {assignee.possessive}{" "}
+                  {formatVisitWindowMonth(adjacentVisitWindowDate)} routine
+                  visit? *
+                </Text>
+                <View style={styles.optionRow}>
+                  {[
+                    { label: "Yes, it does", value: "covers" },
+                    { label: "No, it is separate", value: "separate" },
+                  ].map((option) => {
+                    const isActive = visitWindowResponse === option.value;
+
+                    return (
+                      <HapticButton
+                        key={option.value}
+                        onPress={() =>
+                          setVisitWindowResponse(
+                            option.value as Exclude<VisitWindowResponse, null>,
+                          )
+                        }
+                        style={[
+                          styles.optionButton,
+                          isActive ? styles.optionButtonActive : null,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.optionText,
+                            isActive ? styles.optionTextActive : null,
+                          ]}
+                        >
+                          {option.label}
+                        </Text>
+                      </HapticButton>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
           </View>
         ) : null}
 
-        {outcome ? (
+        {canChooseActions ? (
           <View style={styles.questionSection}>
             <Text style={styles.questionTitle}>
               {outcome === "held"
@@ -442,10 +595,6 @@ export default function AppointmentReviewScreen() {
                 : outcome === "rescheduled"
                   ? "Anything to do before the new appointment?"
                   : "Do you need to take any next steps?"}
-            </Text>
-            <Text style={styles.questionCopy}>
-              Turn calls, tests, referrals, records, or preparation into Health
-              Actions so they do not get missed.
             </Text>
             <View style={styles.followUpOptions}>
               <HapticButton
@@ -488,7 +637,7 @@ export default function AppointmentReviewScreen() {
           </View>
         ) : null}
 
-        {outcome && followUpChoice === "actions" ? (
+        {canChooseActions && followUpChoice === "actions" ? (
           <View style={styles.actionsSection}>
             {actions.map((action, index) => (
               <View key={action.id} style={styles.actionCard}>
@@ -507,12 +656,6 @@ export default function AppointmentReviewScreen() {
                     </HapticButton>
                   ) : null}
                 </View>
-                <AppointmentReviewAssignee
-                  careMemberId={review.careMemberId}
-                  careMemberName={review.careMemberName}
-                  ownerName={user?.firstName}
-                />
-
                 <View style={styles.fieldStack}>
                   <Text style={styles.label}>What needs to happen? *</Text>
                   <TextInput
@@ -581,7 +724,7 @@ export default function AppointmentReviewScreen() {
           <Text style={styles.submitButtonText}>
             {completeReviewMutation.isPending
               ? "Saving Follow-Up..."
-              : outcome === "rescheduled"
+              : willCreateAppointment
                 ? "Create Appointment & Finish"
                 : `Complete ${assignee.possessive} Follow-Up`}
           </Text>
@@ -614,31 +757,33 @@ export default function AppointmentReviewScreen() {
       </PickerModal>
 
       <PickerModal
-        onClose={() => setReplacementPicker(null)}
-        onDone={() => setReplacementPicker(null)}
+        onClose={() => setAppointmentPicker(null)}
+        onDone={() => setAppointmentPicker(null)}
         title={
-          replacementPicker === "time" ? "Choose new time" : "Choose new date"
+          appointmentPicker === "time"
+            ? "Choose appointment time"
+            : "Choose appointment date"
         }
-        visible={Boolean(replacementPicker)}
+        visible={Boolean(appointmentPicker)}
       >
-        {replacementPicker ? (
+        {appointmentPicker ? (
           <DateTimePicker
             display="spinner"
-            {...(replacementPicker === "date"
+            {...(appointmentPicker === "date"
               ? { minimumDate: new Date() }
               : {})}
-            mode={replacementPicker}
+            mode={appointmentPicker}
             onChange={(_event: DateTimePickerEvent, date?: Date) => {
               if (!date) return;
 
-              if (replacementPicker === "date") {
-                setReplacementDate(date);
+              if (appointmentPicker === "date") {
+                updateScheduledDate(date);
               } else {
-                setReplacementTime(date);
+                setScheduledTime(date);
               }
             }}
             value={
-              replacementPicker === "date" ? replacementDate : replacementTime
+              appointmentPicker === "date" ? scheduledDate : scheduledTime
             }
           />
         ) : null}
@@ -671,19 +816,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  assigneeContext: {
-    backgroundColor: "#eef9f8",
-    borderColor: "rgba(28, 184, 178, 0.28)",
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 9,
-    padding: 14,
-  },
-  assigneeContextText: {
-    color: "#415468",
+  headerCopy: {
+    color: "#536173",
     fontFamily: fonts.body,
     fontSize: 13,
     lineHeight: 19,
+    marginTop: 3,
   },
   questionSection: {
     backgroundColor: "#ffffff",
@@ -747,6 +885,13 @@ const styles = StyleSheet.create({
   followUpTextActive: { color: colors.secondary },
   replacementFields: { flexDirection: "row", gap: 10 },
   replacementField: { flex: 1, gap: 6, minWidth: 0 },
+  visitWindowQuestion: {
+    borderTopColor: "rgba(31, 53, 87, 0.1)",
+    borderTopWidth: 1,
+    gap: 9,
+    marginTop: 4,
+    paddingTop: 14,
+  },
   validationText: {
     color: "#d24747",
     fontFamily: fonts.body,

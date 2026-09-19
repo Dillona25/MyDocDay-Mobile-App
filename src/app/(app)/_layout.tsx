@@ -7,7 +7,7 @@ import {
 } from "@/store/settings/tab-preferences";
 import { colors } from "@/theme/colors";
 import { Image } from "expo-image";
-import { Redirect, Tabs } from "expo-router";
+import { Redirect, router, Tabs } from "expo-router";
 import {
   ActivityIndicator,
   StyleSheet,
@@ -160,6 +160,16 @@ function renderCustomizableTab(tabId: CustomizableTabId, hidden = false) {
   return (
     <Tabs.Screen
       key={tabId}
+      listeners={
+        tabId === "appointments"
+          ? {
+              tabPress: (event) => {
+                event.preventDefault();
+                router.navigate("/appointments");
+              },
+            }
+          : undefined
+      }
       name={tabId}
       options={{
         ...(hidden

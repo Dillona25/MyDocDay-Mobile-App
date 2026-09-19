@@ -39,7 +39,7 @@ export function DeleteMedicationModal({
           <Text style={styles.title}>Delete {medicationName}?</Text>
           <Text style={styles.description}>
             This permanently removes the medication information, its log
-            entries, and every MyDocDay reminder attached to it. This action
+            entries, and saved schedule. This action
             cannot be undone. Deleting this record is not guidance to stop
             taking a medication. Health Actions created from log entries remain
             available in Health Actions.

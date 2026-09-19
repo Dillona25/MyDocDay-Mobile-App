@@ -1,6 +1,7 @@
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { CareScopeSelector } from "@/components/family/care-scope-selector";
+import { showNotificationsUi } from "@/config/launch-features";
 import { useNotificationPreferences } from "@/hooks/useNotificationPreferences";
 import {
   cancelAllLocalNotificationsForUser,
@@ -17,7 +18,7 @@ import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import { Image } from "expo-image";
 import * as Linking from "expo-linking";
-import { router, type Href } from "expo-router";
+import { router, useNavigation, type Href } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -30,6 +31,7 @@ import {
 } from "react-native";
 
 export default function SettingsScreen() {
+  const navigation = useNavigation();
   const { showToast } = useToast();
   const { isEnabled: isAppLockEnabled } = useAppLock();
   const { user } = useAuth();
@@ -123,7 +125,10 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <BackButton href="/account" navigationMode="navigate" />
+        <BackButton
+          href="/account"
+          onPress={() => navigation.navigate("account" as never)}
+        />
 
         <View style={styles.header}>
           <Text style={styles.eyebrow}>Settings</Text>
@@ -175,7 +180,8 @@ export default function SettingsScreen() {
           />
         </SettingsSection>
 
-        <SettingsSection title="Notifications">
+        {showNotificationsUi ? (
+          <SettingsSection title="Notifications">
           <View style={styles.notificationIntro}>
             <IconFrame source={require("../../assets/bell-solid-full.svg")} />
             <View style={styles.rowCopy}>
@@ -278,15 +284,18 @@ export default function SettingsScreen() {
               ) : null}
             </>
           )}
-        </SettingsSection>
+          </SettingsSection>
+        ) : null}
 
-        <View style={styles.note}>
-          <Text style={styles.noteTitle}>Notification delivery</Text>
-          <Text style={styles.noteText}>
-            Local reminders can be delivered by this device. Server-managed
-            remote notifications will be connected closer to launch.
-          </Text>
-        </View>
+        {showNotificationsUi ? (
+          <View style={styles.note}>
+            <Text style={styles.noteTitle}>Notification delivery</Text>
+            <Text style={styles.noteText}>
+              Local reminders can be delivered by this device. Server-managed
+              remote notifications will be connected closer to launch.
+            </Text>
+          </View>
+        ) : null}
 
         <SettingsSection title="Account">
           <DangerSettingsLink

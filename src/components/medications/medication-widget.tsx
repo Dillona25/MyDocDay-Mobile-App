@@ -1,5 +1,8 @@
 import { HapticButton } from "@/components/common/HapticButton";
-import { formatMedicationSchedule } from "@/components/medications/medication-display";
+import {
+  formatMedicationSchedule,
+  getMedicationEndDateNotice,
+} from "@/components/medications/medication-display";
 import { useMedicationOrder } from "@/hooks/useMedicationOrder";
 import { useMedications } from "@/hooks/useMedications";
 import { useAuth } from "@/store/auth/AuthContext";
@@ -41,7 +44,6 @@ export function MedicationWidget() {
     0,
     maximumVisibleMedications,
   );
-
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -102,6 +104,11 @@ export function MedicationWidget() {
                     medication.startDate,
                   )}
                 </Text>
+                {getMedicationEndDateNotice(medication) ? (
+                  <Text numberOfLines={1} style={styles.endDateRowText}>
+                    {getMedicationEndDateNotice(medication)}
+                  </Text>
+                ) : null}
                 <Text style={styles.person}>
                   For {medication.careMember?.firstName || user?.firstName || "Account owner"}
                 </Text>
@@ -113,7 +120,7 @@ export function MedicationWidget() {
         <View style={styles.emptyState}>
           <Text style={styles.emptyTitle}>No active medications</Text>
           <Text style={styles.emptyText}>
-            Add a medication and the reminder cadence you choose.
+            Add a medication to keep its details organized.
           </Text>
         </View>
       )}
@@ -202,6 +209,13 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 12,
     marginTop: 2,
+  },
+  endDateRowText: {
+    color: "#805b1e",
+    fontFamily: fonts.body,
+    fontSize: 11,
+    fontWeight: fontWeights.semibold,
+    marginTop: 3,
   },
   person: {
     color: "#8a96a8",
