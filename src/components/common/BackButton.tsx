@@ -8,13 +8,20 @@ import { HapticButton } from "./HapticButton";
 type BackButtonProps = {
   href: Href;
   navigationMode?: "dismiss" | "navigate";
+  onPress?: () => void;
 };
 
 export function BackButton({
   href,
   navigationMode = "dismiss",
+  onPress,
 }: BackButtonProps) {
   function goBack() {
+    if (onPress) {
+      onPress();
+      return;
+    }
+
     if (navigationMode === "navigate") {
       router.navigate(href);
       return;

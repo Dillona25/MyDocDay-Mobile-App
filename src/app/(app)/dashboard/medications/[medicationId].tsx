@@ -4,6 +4,7 @@ import { HapticButton } from "@/components/common/HapticButton";
 import { DeleteMedicationModal } from "@/components/medications/delete-medication-modal";
 import { MedicationLogEntryCard } from "@/components/medications/medication-log-entry-card";
 import { formatMedicationSchedule } from "@/components/medications/medication-display";
+import { MedicationEndDateNotice } from "@/components/medications/medication-end-date-notice";
 import { useDeleteMedication } from "@/hooks/useDeleteMedication";
 import { useMedications } from "@/hooks/useMedications";
 import { useUpdateMedication } from "@/hooks/useUpdateMedication";
@@ -193,6 +194,8 @@ export default function MedicationDetailsScreen() {
           </View>
         </View>
 
+        <MedicationEndDateNotice medication={medication} />
+
         <View style={styles.actionRow}>
           <HapticButton
             onPress={() =>
@@ -216,19 +219,12 @@ export default function MedicationDetailsScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionEyebrow}>Your reminder schedule</Text>
+          <Text style={styles.sectionEyebrow}>Your schedule</Text>
           <Text style={styles.scheduleText}>
             {formatMedicationSchedule(
               medication.schedule,
               medication.startDate,
             )}
-          </Text>
-          <Text style={styles.sectionHelper}>
-            {medication.status === "active"
-              ? "This medication is active and MyDocDay reminders follow the schedule you entered."
-              : medication.status === "paused"
-                ? "This medication and its scheduled MyDocDay reminders are paused."
-                : "This medication is completed and its scheduled MyDocDay reminders are stopped."}
           </Text>
         </View>
 
@@ -354,7 +350,7 @@ export default function MedicationDetailsScreen() {
           <Text style={styles.safetyTitle}>Your information, not advice</Text>
           <Text style={styles.safetyText}>
             Pausing, completing, editing, or deleting a MyDocDay record only
-            changes this app and its reminders. It is not guidance to start,
+            changes this app only. It is not guidance to start,
             change, or stop a medication.
           </Text>
         </View>
@@ -363,7 +359,7 @@ export default function MedicationDetailsScreen() {
           <Text style={styles.dangerTitle}>Delete Medication</Text>
           <Text style={styles.dangerText}>
             Permanently remove this medication, its log entries, and its
-            attached MyDocDay reminders from your care information. Health
+            saved schedule from your care information. Health
             Actions created from its log remain available.
           </Text>
           <HapticButton

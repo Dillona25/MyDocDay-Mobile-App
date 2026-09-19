@@ -1,6 +1,7 @@
 import { BackButton } from "@/components/common/BackButton";
 import { HapticButton } from "@/components/common/HapticButton";
 import { AppointmentReviewAssignee } from "@/components/appointments/appointment-review-assignee";
+import { CareScopeNotice } from "@/components/family/care-scope-notice";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
 import { useAuth } from "@/store/auth/AuthContext";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
@@ -47,6 +48,8 @@ export default function AppointmentReviewQueueScreen() {
             nothing left to do.
           </Text>
         </View>
+
+        <CareScopeNotice />
 
         {isLoading ? (
           <View style={styles.state}>

@@ -4,7 +4,6 @@ import { useToast } from "@/store/ToastContext";
 import { colors } from "@/theme/colors";
 import { fonts, fontWeights } from "@/theme/fonts";
 import * as Linking from "expo-linking";
-import * as WebBrowser from "expo-web-browser";
 import {
   SafeAreaView,
   ScrollView,
@@ -17,9 +16,6 @@ const contactEmail = "contact@mydocday.com";
 const contactUrl = `mailto:${contactEmail}?subject=${encodeURIComponent(
   "MyDocDay Support",
 )}`;
-const accountDeletionUrl =
-  "https://www.mydocday.com/support#account-deletion";
-
 export default function ContactScreen() {
   const { showToast } = useToast();
 
@@ -31,14 +27,6 @@ export default function ContactScreen() {
         `Unable to open your email app. Email us at ${contactEmail}.`,
         "error",
       );
-    }
-  }
-
-  async function openAccountDeletionPage() {
-    try {
-      await WebBrowser.openBrowserAsync(accountDeletionUrl);
-    } catch {
-      showToast("Unable to open the account deletion page.", "error");
     }
   }
 
@@ -87,27 +75,6 @@ export default function ContactScreen() {
             Please do not include medication names, appointment details, or
             other sensitive health information in a support email.
           </Text>
-        </View>
-
-        <View style={styles.deletionSection}>
-          <Text style={styles.deletionEyebrow}>Account access</Text>
-          <Text style={styles.deletionTitle}>Can&apos;t access your account?</Text>
-          <Text style={styles.deletionText}>
-            Account deletion begins in MyDocDay Settings. If you cannot sign in
-            to reach Settings, open our support page for account access and
-            deletion help.
-          </Text>
-          <HapticButton
-            accessibilityLabel="Open MyDocDay account access support"
-            accessibilityRole="link"
-            onPress={() => void openAccountDeletionPage()}
-            style={styles.deletionButton}
-          >
-            <Text style={styles.deletionButtonText}>
-              Get Account Help
-            </Text>
-          </HapticButton>
-          <Text style={styles.externalHint}>Opens mydocday.com</Text>
         </View>
 
         <View style={styles.supportBoundary}>
@@ -219,56 +186,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 12,
     lineHeight: 18,
-  },
-  deletionSection: {
-    backgroundColor: "#ffffff",
-    borderColor: "rgba(210, 71, 71, 0.2)",
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 7,
-    padding: 18,
-  },
-  deletionEyebrow: {
-    color: "#b53e3e",
-    fontFamily: fonts.body,
-    fontSize: 11,
-    fontWeight: fontWeights.bold,
-    textTransform: "uppercase",
-  },
-  deletionTitle: {
-    color: colors.primary,
-    fontFamily: fonts.heading,
-    fontSize: 18,
-    fontWeight: fontWeights.semibold,
-  },
-  deletionText: {
-    color: "#687588",
-    fontFamily: fonts.body,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  deletionButton: {
-    alignItems: "center",
-    backgroundColor: "#ffffff",
-    borderColor: "#d24747",
-    borderRadius: 8,
-    borderWidth: 1,
-    justifyContent: "center",
-    marginTop: 9,
-    minHeight: 48,
-    paddingHorizontal: 18,
-  },
-  deletionButtonText: {
-    color: "#d24747",
-    fontFamily: fonts.body,
-    fontSize: 14,
-    fontWeight: fontWeights.bold,
-  },
-  externalHint: {
-    color: "#8a96a8",
-    fontFamily: fonts.body,
-    fontSize: 10,
-    textAlign: "center",
   },
   supportBoundary: {
     borderTopColor: "rgba(31, 53, 87, 0.12)",

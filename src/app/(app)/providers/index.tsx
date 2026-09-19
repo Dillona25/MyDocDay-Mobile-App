@@ -1,4 +1,5 @@
 import { HapticButton } from "@/components/common/HapticButton";
+import { CareScopeNotice } from "@/components/family/care-scope-notice";
 import { ProviderWidget } from "@/components/providers/provider-widget";
 import { useProviders } from "@/hooks/useProviders";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
@@ -51,6 +52,8 @@ export default function ProvidersScreen() {
             View and manage your care team!
           </Text>
         </View>
+
+        <CareScopeNotice />
 
         <View style={styles.filterRow}>
           {providerFilters.map((filter) => {

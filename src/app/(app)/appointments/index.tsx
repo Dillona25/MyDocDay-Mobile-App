@@ -1,6 +1,7 @@
 import { AppointmentCard } from "@/components/appointments/appointment-card";
 import { HapticButton } from "@/components/common/HapticButton";
 import { PickerModal } from "@/components/common/PickerModal";
+import { CareScopeNotice } from "@/components/family/care-scope-notice";
 import { useAppointments } from "@/hooks/useAppointments";
 import { useAppointmentReviews } from "@/hooks/useAppointmentReviews";
 import { useCareScope } from "@/store/care-scope/CareScopeContext";
@@ -360,6 +361,8 @@ export default function AppointmentsScreen() {
             Keep every visit organized in one clear timeline.
           </Text>
         </View>
+
+        <CareScopeNotice />
 
         <View style={styles.filterRow}>
           {appointmentFilters.map((filter) => {

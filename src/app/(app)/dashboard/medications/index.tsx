@@ -1,4 +1,5 @@
 import { HapticButton } from "@/components/common/HapticButton";
+import { CareScopeNotice } from "@/components/family/care-scope-notice";
 import { MedicationCard } from "@/components/medications/medication-card";
 import { ReorderableMedicationCard } from "@/components/medications/reorderable-medication-card";
 import { useMedicationOrder } from "@/hooks/useMedicationOrder";
@@ -377,6 +378,8 @@ export default function MedicationsScreen() {
           </HapticButton>
         </View>
 
+        <CareScopeNotice />
+
         <View
           accessibilityRole="radiogroup"
           style={[
@@ -498,7 +501,7 @@ export default function MedicationsScreen() {
             Your entries, not medical advice
           </Text>
           <Text style={styles.informationText}>
-            MyDocDay organizes the medication details and reminder schedules
+            MyDocDay organizes the medication details and schedules
             you enter. It does not recommend medications or doses, provide
             medical advice, or verify that entered information is correct.
             Always follow instructions from your healthcare provider or

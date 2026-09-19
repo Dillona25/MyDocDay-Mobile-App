@@ -158,7 +158,7 @@ function createInitialAppointmentFormData(
     location: "",
     providerVisitWindowResponse: "",
     providerVisitWindowDate: null,
-    recurrenceStatus: "",
+    recurrenceStatus: "unsure",
     recurrencePattern: "",
     recurrenceIntervalValue: "6",
     recurrenceIntervalUnit: "months",
@@ -415,20 +415,7 @@ export default function AddAppointmentForm({
             normalizedFormData.providerVisitWindowResponse === "covers"
               ? normalizedFormData.providerVisitWindowDate
               : null,
-          recurrenceStatus: normalizedFormData.recurrenceStatus || "unsure",
-          recurrence:
-            normalizedFormData.recurrenceStatus === "recurring"
-              ? {
-                  intervalValue: Number(
-                    normalizedFormData.recurrenceIntervalValue,
-                  ),
-                  intervalUnit:
-                    normalizedFormData.recurrenceIntervalUnit,
-                  reminderLeadDays: Number(
-                    normalizedFormData.recurrenceReminderLeadDays,
-                  ),
-                }
-              : undefined,
+          recurrenceStatus: "unsure",
         },
         token,
       ]);
@@ -871,7 +858,7 @@ export default function AddAppointmentForm({
         </View>
       ) : null}
 
-      <View style={styles.recurrenceSection}>
+      {mode === "edit" && <View style={styles.recurrenceSection}>
         <View style={styles.recurrenceHeader}>
           <Text style={styles.recurrenceEyebrow}>Ongoing care</Text>
           <Text style={styles.recurrenceDescription}>
@@ -1107,7 +1094,7 @@ export default function AddAppointmentForm({
             />
           </View>
         ) : null}
-      </View>
+      </View>}
 
       <HapticButton
         disabled={!isValid || isSubmitting}

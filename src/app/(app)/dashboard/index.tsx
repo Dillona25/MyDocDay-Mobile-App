@@ -4,6 +4,7 @@ import { HapticButton } from "@/components/common/HapticButton";
 import { ReorderableDashboardWidget } from "@/components/dashboard/reorderable-dashboard-widget";
 import { UserBar } from "@/components/dashboard/user-bar";
 import { FamilyWidget } from "@/components/family/family-widget";
+import { CareScopeNotice } from "@/components/family/care-scope-notice";
 import { MedicationWidget } from "@/components/medications/medication-widget";
 import { ProviderWidget } from "@/components/providers/provider-widget";
 import { ReminderWidget } from "@/components/reminders/reminder-widget";
@@ -373,6 +374,7 @@ export default function DashboardScreen() {
         <UserBar user={user} />
 
         <View style={styles.widgetContent}>
+          <CareScopeNotice />
           <AppointmentReviewBanner />
           <View style={styles.widgetList}>
             {draftOrder.map((id) => {
