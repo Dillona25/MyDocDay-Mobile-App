@@ -1,63 +1,47 @@
 # MyDocDay Mobile
 
-MyDocDay is an Expo and React Native app that helps people stay medically on
-track through provider scheduling, appointments, medications, reminders, and
-post-visit Health Actions.
+MyDocDay is a mobile care management app that helps individuals and families organize appointments, medications, providers, care team information, and health related reminders in one place.
 
-## Local setup
+Built with Expo, React Native, and TypeScript, the app supports personal care as well as managing care details for family members.
 
-1. Install dependencies:
+## Features
 
-   ```bash
-   npm install
-   ```
+- Secure account sign in and session management
+- Personal and family member care profiles
+- Appointment tracking, including provider, location, and follow up details
+- Medication management and medication logs
+- Providers and recurring visit schedules
+- Health Actions and reminders for upcoming care needs
+- Local notification scheduling for medications, appointments, and reminders
+- Dashboard widget customization and ordering
+- Optional application PIN lock
+- Profile editing and account deletion flows
+- Care scope switching between the account owner, individual family members, and everyone
 
-2. Create `.env` with the backend used by the mobile app:
+## Tech Stack
 
-   ```dotenv
-   EXPO_PUBLIC_API_BASE_URL=https://your-api.example.com
-   ```
+- [Expo](https://expo.dev/)
+- [React Native](https://reactnative.dev/)
+- [Expo Router](https://docs.expo.dev/router/introduction/)
+- TypeScript
+- TanStack Query
+- Expo Secure Store
+- Expo Notifications
+- React Native Gesture Handler
+- React Native Reanimated
 
-3. Start Expo:
+## Project Structure
 
-   ```bash
-   npx expo start
-   ```
-
-After changing branches, adding routes, or changing `.env`, stop the existing
-Metro process and restart it with `npx expo start --clear`.
-
-## Useful commands
-
-```bash
-npm run start
-npm run ios
-npm run android
-npm run lint
-npx tsc --noEmit
-```
-
-## Project structure
-
-- `src/app` — Expo Router screens and layouts.
-- `src/components` — reusable forms, cards, widgets, and modals.
-- `src/hooks` — React Query reads, mutations, and cache coordination.
-- `src/api` — authenticated HTTP and device-integration adapters.
-- `src/types` — frontend API and form contracts.
-- `src/store` — authentication and shared UI state.
-
-## Product documentation
-
-- [Appointment flow](docs/appointment-flow.md) — the complete appointment
-  lifecycle, post-visit review behavior, Health Action creation, architecture,
-  and MVP regression checklist.
-
-## Environment and routing
-
-Only variables prefixed with `EXPO_PUBLIC_` are available in the app bundle.
-Do not put secrets in the native environment file. Authentication tokens are
-loaded from the auth store and sent as bearer tokens by the API adapters.
-
-The app uses Expo Router with `src/app` as its route root. Authenticated routes
-live under `src/app/(app)` and authentication routes live under
-`src/app/(auth)`.
+```text
+src/
+├── api/            # Typed API clients for the MyDocDay backend
+├── app/            # Expo Router routes and screen layouts
+├── components/     # Reusable UI and feature specific components
+├── config/         # Runtime configuration and feature flags
+├── data/           # Static application data
+├── hooks/          # Queries, mutations, and shared UI hooks
+├── services/       # Native integrations, including notifications
+├── store/          # Authentication, settings, app lock, and care scope state
+├── theme/          # Shared colors, typography, form, and button styles
+├── types/          # Shared TypeScript models
+└── utils/          # Pure UI and domain utilities
